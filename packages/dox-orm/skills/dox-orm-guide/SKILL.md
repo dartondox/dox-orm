@@ -76,6 +76,9 @@ Rules:
 - The column name is the field name in snake_case. `@Column(name: 'body')` sets another name.
 - Field types: `String?`, `int?`, `double?`, `bool?`, `DateTime?`,
   `Map<String, dynamic>?` or `List<dynamic>?` (JSON), an enum (saved as its name).
+- A stored value that the enum does not have: a nullable enum field reads it as null and logs a warning.
+  A field that is not nullable throws a `StateError`. To get a fallback value, set `unknown`:
+  `@Column(cast: EnumCast(Status.values, unknown: Status.other))`.
 - Never edit `*.model.g.dart`.
 
 ### Model options
@@ -97,6 +100,9 @@ All options go in `@DoxModel(...)`:
 - `save()` is not checked. Fields you set in code are always saved.
 - Put secret columns (like `password`) in `hidden`.
 - Only for trusted data (never `req.body`): `forceCreate(map)`, `forceUpdate(map)`, `forceFill(map)`.
+- `visibleFields` is the opposite of `hidden`: `toJson()` keeps only these fields.
+  `List<String> get visibleFields => const <String>['id', 'name'];`
+- For one model only: `user.makeHidden(<String>['email'])` and `user.makeVisible(<String>['email'])`.
 
 ## Save, update, delete
 
@@ -274,6 +280,16 @@ List<User> idle = await User().whereDoesntHave('posts').get();
 ```
 
 - `eager: true` on the annotation loads the relation on every query.
+- Write through a relation. The foreign key is set for you:
+
+```dart
+Post post = await user.createRelated<Post>('posts', <String, dynamic>{'title': 'Hi'});
+await user.saveRelated('posts', Post()..title = 'Hi');
+await user.saveManyRelated('posts', <Post>[first, second]);
+await post.associate('user', user).save(); // @BelongsTo: sets user_id
+await post.dissociate('user').save();      // sets user_id to null
+```
+
 - A through relation reads the far rows through a model in the middle.
   A country has many posts through its users:
 
@@ -354,6 +370,7 @@ Check new query code against these rules:
 - **Do not load a whole table.** `all()` and `get()` read every row into memory. Use `paginate()` for one page. Use `chunkById()`, `lazy()` or `cursor()` to work on all rows.
 - **Keep a transaction short.** It holds one connection until it ends. Call an outside API (payment, mail, HTTP) before or after the transaction, not inside it.
 - **Independent queries can run together,** outside a transaction: `await (User().count(), Order().count()).wait`.
+- **Models in a JSON response are fast.** The generated model has a `writeJson()` method. After an upgrade, run `dart run build_runner build` again. A row with `makeHidden`, `makeVisible`, `visibleFields`, a `with...()` aggregate or a `pivot` key uses `toJson()`.
 
 Strict mode warns about the first two in development. It is off by default and costs
 nothing when off. The app template turns it on in `lib/config/database.dart`:

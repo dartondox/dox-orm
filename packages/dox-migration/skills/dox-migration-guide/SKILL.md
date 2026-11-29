@@ -117,7 +117,8 @@ Column types:
 | `morphs('owner')` | `owner_id`, `owner_type` and an index |
 
 Modifiers (chain them): `nullable()`, `defaultTo(value)`, `defaultRaw('sql')`, `useCurrent()`,
-`unique()`, `index()`, `primary()`, `unsigned()`, `comment('text')`, `after('column')` (MySQL), `change()`.
+`unique()`, `index()`, `primary()`, `unsigned()`, `comment('text')`, `after('column')` (MySQL),
+`collation('utf8mb4_bin')` (MySQL, text columns), `change()`.
 
 Foreign keys:
 
@@ -148,6 +149,7 @@ dox migration:run             # run the new migrations (also: dox migrate)
 dox migration:status          # which migrations ran, and their batch
 dox migration:rollback        # undo the last batch
 dox migration:rollback --step=2   # undo the last 2 migrations
+dox migration:rollback --batch=3  # undo only batch 3
 dox migration:reset           # undo every migration
 dox migration:refresh         # undo every migration, then run them all again
 dox migration:fresh           # drop every table, then run all migrations
@@ -157,7 +159,7 @@ dox migration:run --seed      # run, then run DatabaseSeeder
 - `migration:fresh` drops every table, also tables that no migration made. Never run it on production.
 - The database comes from `.env`: `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME`.
 - The ran migrations are saved in the `dox_db_migration` table.
-- `dart run bin/migrate.dart <run|rollback [--step=n]|reset|refresh|status>` works too.
+- `dart run bin/migrate.dart <run|rollback [--step=n|--batch=n]|reset|refresh|fresh|status>` works too.
 - `bin/server.dart` runs the new migrations each time the server starts:
 
 ```dart
