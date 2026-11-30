@@ -1,7 +1,7 @@
-## Unreleased
+## 3.2.6
 
 - Faster models on MySQL, MariaDB and Postgres. The ORM now reads the rows for its models with `queryRows()` and `streamRows()` of the drivers. On a test with MySQL 8.4 on 1 core (20 rows for each request), the server does approximately 39% to 40% more requests for each second.
-  - This release needs the new releases of dox_mysql_native and dox_postgres_native, which have these methods.
+  - This release needs dox_mysql_native 3.2.3 and dox_postgres_native 3.2.3, which have these methods.
   - With the drivers of the ORM, each map that the ORM gives to your code is a plain map (a `LinkedHashMap`), as before. The map of `fromMap()` is an exception, see below. Examples are the rows of `QueryBuilder.table()`, `rawQuery()` and `QueryBuilder.query()`, and `originalMap` and `toMap(original: true)` of a model. Thus Dart can send such a map to an isolate of another isolate group (`Isolate.spawnUri`, `CoreFlags.isolateGroups`). As before, a map with a `DateTime` cannot go to another group.
   - A model keeps the row of the driver. The model makes the plain map when you read `originalMap` for the first time.
   - A model class with its own `originalMap` (a field, a getter, or a getter and a setter) works as before. The ORM calls its setter one time for each row, with a plain map, and reads the row through its getter.

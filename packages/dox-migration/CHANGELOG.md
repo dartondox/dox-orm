@@ -1,4 +1,4 @@
-## Unreleased
+## 3.2.6
 
 - The AI agent skill (dox-migration-guide) now covers `fresh` and `rollback --batch=n` of `bin/migrate.dart`, and the `collation()` column modifier.
 
