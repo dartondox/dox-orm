@@ -2,6 +2,7 @@ import 'package:dox_orm/dox_orm.dart';
 
 import 'count.dart';
 import 'delete.dart';
+import 'drivers/model_rows.dart';
 import 'get.dart';
 import 'group_by.dart';
 import 'insert.dart';
@@ -331,10 +332,75 @@ class QueryBuilder<T>
 
   /// **** map
 
-  /// the row this model was made from
-  Map<String, dynamic> get originalMap => _originalMap ??= <String, dynamic>{};
-  set originalMap(Map<String, dynamic> value) => _originalMap = value;
+  /// the row this model was made from, as a plain map
+  Map<String, dynamic> get originalMap {
+    Map<String, dynamic>? row = _originalMap;
+    if (row == null) return _originalMap = <String, dynamic>{};
+    if (!_driverRow) return row;
+    _driverRow = false;
+
+    /// a row of a class of a native driver (see `ModelRows`) becomes a
+    /// plain map on the first read: only a plain map can go to an isolate
+    /// of another isolate group
+    return ModelRows.isDriverRow(row)
+        ? _originalMap = Map<String, dynamic>.of(row)
+        : row;
+  }
+
+  set originalMap(Map<String, dynamic> value) {
+    _originalMap = value;
+    _driverRow = false;
+  }
+
   Map<String, dynamic>? _originalMap;
+
+  /// [_originalMap] is the row that [$setRow] got from the driver, so it
+  /// may not be a plain map
+  bool _driverRow = false;
+
+  /// model class => true when a model of it keeps the row of the driver
+  /// in [_originalMap]. false for a class with its own `originalMap`. See
+  /// [$setRow].
+  static final Map<Type, bool> _keepsRow = <Type, bool>{};
+
+  /// For the ORM only: what [$setRow] found for the model class [type],
+  /// or null before its first row.
+  static bool? $keepsRow(Type type) => _keepsRow[type];
+
+  /// For the ORM only: [originalMap] to read from. For a row from the
+  /// driver it makes no plain map, so never give it to app code.
+  Map<String, dynamic> get $row => _driverRow ? _originalMap! : originalMap;
+
+  /// For the ORM only: [row] from the driver is the row of this model. It
+  /// goes through the [originalMap] setter once, so a model with its own
+  /// `originalMap` gets it too. [keeps] is [$keepsRow] of this class, and
+  /// the result is its new value.
+  ///
+  /// The first model of a class gets a plain map. When the setter put it
+  /// in [_originalMap] and the getter gives it back, the class has no
+  /// `originalMap` of its own: its next models keep the row of the driver
+  /// as it is (no copy), and [originalMap] makes the plain map on the
+  /// first read. A class with its own `originalMap` always gets a plain
+  /// map.
+  bool $setRow(Map<String, dynamic> row, bool? keeps) {
+    if (keeps == true) {
+      originalMap = row;
+      _driverRow = identical(_originalMap, row);
+      return true;
+    }
+    Map<String, dynamic> plain = ModelRows.isDriverRow(row)
+        ? Map<String, dynamic>.of(row)
+        : row;
+    originalMap = plain;
+    if (keeps != null) return false;
+    bool own = true;
+    try {
+      own = !identical(_originalMap, plain) || !identical(originalMap, plain);
+    } catch (_) {
+      // a getter of the class that throws: it is an `originalMap` of its own
+    }
+    return _keepsRow[runtimeType] = !own;
+  }
 
   // coverage:ignore-start
   Map<String, dynamic> convertToMap(dynamic i) {

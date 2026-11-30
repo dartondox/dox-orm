@@ -332,7 +332,7 @@ class Model<T> extends QueryBuilder<T> {
   /// true when the row is in the table: the model was read from it, or
   /// saved. save() inserts when it is false, so a model with a key you
   /// set yourself (like a UUID) is inserted, not updated.
-  bool get exists => _savedValues != null || originalMap.isNotEmpty;
+  bool get exists => _savedValues != null || $row.isNotEmpty;
 
   /// the class name in snake case: `BlogPost` uses `blog_post`. With
   /// [OrmFlags.pluralTableNames] it is plural:
@@ -442,7 +442,7 @@ class Model<T> extends QueryBuilder<T> {
       var (Map<String, dynamic> values, dynamic id, bool keepUpdatedAt) =
           _changes();
       DateTime currentTime = now();
-      Map<String, dynamic> saved = _savedValues ?? originalMap;
+      Map<String, dynamic> saved = _savedValues ?? $row;
 
       /// nothing changed: no query, and updated_at stays as it is
       if (values.isEmpty) {
@@ -503,7 +503,7 @@ class Model<T> extends QueryBuilder<T> {
     Map<String, dynamic> values = toMap(removeRelations: true);
     dynamic id = values.remove(primaryKey);
     values.remove(timestampsColumn['created_at']);
-    Map<String, dynamic> saved = _savedValues ?? originalMap;
+    Map<String, dynamic> saved = _savedValues ?? $row;
     bool keepUpdatedAt =
         updatedAtColumn != null &&
         values[updatedAtColumn] != null &&
@@ -821,7 +821,7 @@ class Model<T> extends QueryBuilder<T> {
     /// a model that was not read or saved keeps exists false
     if (done.isEmpty || !exists) return;
     Map<String, dynamic> map = columnsToMap();
-    Map<String, dynamic> old = _savedValues ?? originalMap;
+    Map<String, dynamic> old = _savedValues ?? $row;
     _savedValues = <String, dynamic>{
       ...old,
       for (String key in done) key: map[key],
@@ -1199,7 +1199,7 @@ class Model<T> extends QueryBuilder<T> {
 
   /// the values of the row as it was last read or saved, by column name.
   /// Empty for a new model.
-  Map<String, dynamic> get _original => _savedValues ?? originalMap;
+  Map<String, dynamic> get _original => _savedValues ?? $row;
 
   /// the columns that changed since the model was read or saved, with
   /// their new values. Keys are column names, like `body`, not the Dart

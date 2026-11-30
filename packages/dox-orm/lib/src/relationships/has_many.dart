@@ -55,7 +55,7 @@ Future<Map<String, List<M>>> getHasMany<T, M>(
 
   /// filter matched values with local id value
   for (M r in results) {
-    String ownerId = (r as Model<M>).originalMap['_owner_id'].toString();
+    String ownerId = (r as Model<M>).$row['_owner_id'].toString();
     if (ret[ownerId] == null) {
       ret[ownerId] = <M>[];
     }

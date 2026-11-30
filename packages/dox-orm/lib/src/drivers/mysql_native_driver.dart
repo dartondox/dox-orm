@@ -99,11 +99,13 @@ class MysqlNativeDriver extends DBDriver {
     }
   }
 
+  /// [fast]: the rows are `MysqlNativeRow`s, not plain maps
   Future<MysqlNativeResult> _run(
     String sql,
     Map<String, dynamic>? values,
-    bool rows,
-  ) {
+    bool rows, [
+    bool fast = false,
+  ]) {
     _checkOpen();
     var (String query, List<Object?> params) = toPositionalParams(
       sql,
@@ -112,6 +114,14 @@ class MysqlNativeDriver extends DBDriver {
       mysql: true,
     );
     MysqlCancelToken? token = DBDriver.currentCancelToken?.mysqlToken;
+    if (fast) {
+      return pool.queryRows(
+        query,
+        parameters: params,
+        transaction: _tx,
+        cancelToken: token,
+      );
+    }
     return rows
         ? pool.query(
             query,
@@ -132,8 +142,20 @@ class MysqlNativeDriver extends DBDriver {
     String query, {
     String? primaryKey,
     Map<String, dynamic>? substitutionValues,
-  }) async {
-    MysqlNativeResult result = await _run(query, substitutionValues, true);
+  }) => _query(query, primaryKey, substitutionValues, false);
+
+  Future<List<Map<String, dynamic>>> _query(
+    String query,
+    String? primaryKey,
+    Map<String, dynamic>? substitutionValues,
+    bool fast,
+  ) async {
+    MysqlNativeResult result = await _run(
+      query,
+      substitutionValues,
+      true,
+      fast,
+    );
 
     /// insert query returns the new auto increment id
     if (result.columns.isEmpty) {
@@ -153,7 +175,14 @@ class MysqlNativeDriver extends DBDriver {
     String query, {
     Map<String, dynamic>? substitutionValues,
     int chunkSize = 1000,
-  }) {
+  }) => _stream(query, substitutionValues, chunkSize, false);
+
+  Stream<List<Map<String, dynamic>>> _stream(
+    String query,
+    Map<String, dynamic>? substitutionValues,
+    int chunkSize,
+    bool fast,
+  ) {
     _checkOpen();
     var (String sql, List<Object?> params) = toPositionalParams(
       query,
@@ -161,15 +190,23 @@ class MysqlNativeDriver extends DBDriver {
       _toMysqlValue,
       mysql: true,
     );
-    return pool
-        .stream(
-          sql,
-          parameters: params,
-          transaction: _tx,
-          chunkSize: chunkSize,
-          cancelToken: DBDriver.currentCancelToken?.mysqlToken,
-        )
-        .map(_rows);
+    MysqlCancelToken? token = DBDriver.currentCancelToken?.mysqlToken;
+    Stream<MysqlNativeResult> chunks = fast
+        ? pool.streamRows(
+            sql,
+            parameters: params,
+            transaction: _tx,
+            chunkSize: chunkSize,
+            cancelToken: token,
+          )
+        : pool.stream(
+            sql,
+            parameters: params,
+            transaction: _tx,
+            chunkSize: chunkSize,
+            cancelToken: token,
+          );
+    return chunks.map(_rows);
   }
 
   static List<Map<String, dynamic>> _rows(MysqlNativeResult result) =>
@@ -291,3 +328,22 @@ class MysqlNativeDriver extends DBDriver {
     return text;
   }
 }
+
+/// For the ORM only (not exported by the package): [MysqlNativeDriver.query]
+/// of [driver] with `MysqlNativeRow`s, for rows that become models. See
+/// `ModelRows`.
+Future<List<Map<String, dynamic>>> mysqlModelRows(
+  MysqlNativeDriver driver,
+  String query,
+  String? primaryKey,
+  Map<String, dynamic>? substitutionValues,
+) => driver._query(query, primaryKey, substitutionValues, true);
+
+/// For the ORM only (not exported by the package):
+/// [MysqlNativeDriver.stream] of [driver] with `MysqlNativeRow`s.
+Stream<List<Map<String, dynamic>>> mysqlModelStream(
+  MysqlNativeDriver driver,
+  String query,
+  Map<String, dynamic>? substitutionValues,
+  int chunkSize,
+) => driver._stream(query, substitutionValues, chunkSize, true);
