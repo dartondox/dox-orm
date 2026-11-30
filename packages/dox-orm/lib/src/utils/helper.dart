@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dox_orm/dox_orm.dart';
 
 import '../drivers/db_driver.dart' show SqlParam, findSqlParams;
+import '../drivers/model_rows.dart';
 import '../get.dart' show selectSql;
 import '../limit.dart';
 import '../relationships/keys.dart';
@@ -180,8 +181,27 @@ class QueryBuilderHelper<T> {
   Future<List<Map<String, dynamic>>> runQuery(
     String query, [
     Map<String, dynamic>? values,
-  ]) {
-    values ??= queryBuilder.substitutionValues;
+  ]) => _run(query, values, false);
+
+  /// [runQuery] for rows that go to [formatResult] and nowhere else. When
+  /// it makes models of them, the driver can give rows of a class of its
+  /// own, see [ModelRows].
+  Future<List<Map<String, dynamic>>> runRowsQuery(String query) =>
+      _run(query, null, readsModels);
+
+  /// true when [formatResult] makes models of the rows. false: the rows
+  /// go to the app as maps.
+  bool get readsModels =>
+      queryBuilder.self is Model &&
+      queryBuilder.getRawQuery().isEmpty &&
+      queryBuilder.getGroupByQuery().isEmpty;
+
+  Future<List<Map<String, dynamic>>> _run(
+    String query,
+    Map<String, dynamic>? given,
+    bool driverRows,
+  ) {
+    Map<String, dynamic> values = given ?? queryBuilder.substitutionValues;
     String? connection = queryBuilder.connection;
     if (queryBuilder.shouldDebug) {
       queryBuilder.logger.log(query, values, connection);
@@ -192,24 +212,36 @@ class QueryBuilderHelper<T> {
     return sql.timeQuery(
       // no closure for the common case: a query with no token
       token == null
-          ? queryBuilder.dbDriver.query(
-              query,
-              substitutionValues: values,
-              primaryKey: queryBuilder.primaryKey,
-            )
+          ? _send(query, values, driverRows)
           : DBDriver.withCancelToken(
               token,
-              () => queryBuilder.dbDriver.query(
-                query,
-                substitutionValues: values,
-                primaryKey: queryBuilder.primaryKey,
-              ),
+              () => _send(query, values, driverRows),
             ),
       watch,
       query,
       values,
       connection,
     );
+  }
+
+  Future<List<Map<String, dynamic>>> _send(
+    String query,
+    Map<String, dynamic> values,
+    bool driverRows,
+  ) {
+    DBDriver driver = queryBuilder.dbDriver;
+    return driverRows
+        ? ModelRows.query(
+            driver,
+            query,
+            substitutionValues: values,
+            primaryKey: queryBuilder.primaryKey,
+          )
+        : driver.query(
+            query,
+            substitutionValues: values,
+            primaryKey: queryBuilder.primaryKey,
+          );
   }
 
   /// dates become iso strings (models read them as strings).
@@ -231,12 +263,8 @@ class QueryBuilderHelper<T> {
   /// so the caller does not wait one more microtask.
   // ignore: always_specify_types
   FutureOr<List> formatResult(List<Map<String, dynamic>> queryResult) {
-    dynamic self = queryBuilder.self;
-    if (self is! Model ||
-        queryBuilder.getRawQuery().isNotEmpty ||
-        queryBuilder.getGroupByQuery().isNotEmpty) {
-      return getMapResult(queryResult);
-    }
+    if (!readsModels) return getMapResult(_plainRows(queryResult));
+    Model<dynamic> self = queryBuilder.self as Model<dynamic>;
 
     /// a generated fromMap() reads the dates of the driver as they are
     List<Map<String, dynamic>> result = self.readsRowDates
@@ -252,9 +280,18 @@ class QueryBuilderHelper<T> {
     /// a many to many query: each row keeps the pivot settings
     Object? pivot = manyToManyQuery[queryBuilder];
     bool onWrite = queryBuilder.usesWriteConnection;
+
+    /// the class of the last model, and if it keeps the row of the driver
+    Type? rowType;
+    bool? keepsRow;
     for (Map<String, dynamic> e in result) {
       Model<dynamic> res = CastReads.read(self, e);
-      res.originalMap = e;
+      Type type = res.runtimeType;
+      if (type != rowType) {
+        rowType = type;
+        keepsRow = QueryBuilder.$keepsRow(type);
+      }
+      keepsRow = res.$setRow(e, keepsRow);
       if (pivot != null) {
         manyToManyRow[res] = pivot;
         manyToManyRowMade = true;
@@ -286,6 +323,20 @@ class QueryBuilderHelper<T> {
       return _checkPreloadNames(ret);
     }
     return ret;
+  }
+
+  /// [rows] as plain maps for the app. They are plain already, but for a
+  /// query that got a groupBy() or rawQuery() while it ran: [runRowsQuery]
+  /// asked for the rows of a model then, and [formatResult] gives maps.
+  List<Map<String, dynamic>> _plainRows(List<Map<String, dynamic>> rows) {
+    for (Map<String, dynamic> row in rows) {
+      if (!ModelRows.isDriverRow(row)) continue;
+      return <Map<String, dynamic>>[
+        for (Map<String, dynamic> row in rows)
+          ModelRows.isDriverRow(row) ? Map<String, dynamic>.of(row) : row,
+      ];
+    }
+    return rows;
   }
 
   /// no rows: initPreload() only checks the preload() names, so an

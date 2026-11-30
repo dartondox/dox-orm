@@ -67,7 +67,7 @@ Future<Map<String, M>> getHasOne<T, M>(dynamic q, List<Model<T>> list) async {
   /// filter matched values with local id value. with many rows for one
   /// owner the last row wins, see [hasOne].
   for (M r in results) {
-    String ownerId = (r as Model<M>).originalMap['_owner_id'].toString();
+    String ownerId = (r as Model<M>).$row['_owner_id'].toString();
     ret[ownerId] = r;
   }
 

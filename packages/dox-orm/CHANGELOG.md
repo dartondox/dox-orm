@@ -1,5 +1,14 @@
 ## Unreleased
 
+- Faster models on MySQL, MariaDB and Postgres. The ORM now reads the rows for its models with `queryRows()` and `streamRows()` of the drivers. On a test with MySQL 8.4 on 1 core (20 rows for each request), the server does approximately 39% to 40% more requests for each second.
+  - This release needs the new releases of dox_mysql_native and dox_postgres_native, which have these methods.
+  - With the drivers of the ORM, each map that the ORM gives to your code is a plain map (a `LinkedHashMap`), as before. The map of `fromMap()` is an exception, see below. Examples are the rows of `QueryBuilder.table()`, `rawQuery()` and `QueryBuilder.query()`, and `originalMap` and `toMap(original: true)` of a model. Thus Dart can send such a map to an isolate of another isolate group (`Isolate.spawnUri`, `CoreFlags.isolateGroups`). As before, a map with a `DateTime` cannot go to another group.
+  - A model keeps the row of the driver. The model makes the plain map when you read `originalMap` for the first time.
+  - A model class with its own `originalMap` (a field, a getter, or a getter and a setter) works as before. The ORM calls its setter one time for each row, with a plain map, and reads the row through its getter.
+  - `fromMap()` gets the row of the driver. On MySQL, MariaDB and Postgres this row is a `Map<String, dynamic>` that is not a `LinkedHashMap`. If you override `fromMap()` and keep the map, keep `Map.of(m)`. The same is true for an `originalMap` setter that keeps the map and also calls `super.originalMap = value`: the ORM cannot see such a setter. The ORM also cannot see a getter that changes the map of `super.originalMap` and then gives back the same map.
+  - `DBDriver`, `MysqlNativeDriver`, `PostgresNativeDriver` and `ReplicaDriver` have no new member. Thus a class that implements one of them needs no new method.
+  - The ORM uses the faster rows only when the driver is a `MysqlNativeDriver` or a `PostgresNativeDriver` (also behind a `ReplicaDriver`), and its pool is a `MysqlNativePool` or a `PgNativePool`. For a subclass of one of these classes, and for a driver of your own, the ORM gets the rows for models from `query()` and `stream()`, as before. Thus an override of `query()` or `stream()` sees each query.
+  - A driver of your own can give rows of its own `Map` class. The ORM does not copy them: your code gets the same objects, as before.
 - The AI agent skill (dox-orm-guide) now covers unknown enum values, the generated `writeJson()`, the relation write methods (`createRelated`, `saveRelated`, `saveManyRelated`, `associate`, `dissociate`), and `visibleFields`, `makeHidden` and `makeVisible`.
 
 ## 3.2.5

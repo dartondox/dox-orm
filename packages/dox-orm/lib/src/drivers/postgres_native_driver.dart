@@ -219,3 +219,40 @@ class PostgresNativeDriver extends DBDriver {
     return result;
   }
 }
+
+/// For the ORM only (not exported by the package):
+/// [PostgresNativeDriver.query] of [driver] with `PgNativeRow`s, for rows
+/// that become models. See `ModelRows`.
+Future<List<Map<String, dynamic>>> postgresModelRows(
+  PostgresNativeDriver driver,
+  String query,
+  Map<String, dynamic>? substitutionValues,
+) {
+  return driver.pool
+      .queryRows(
+        query,
+        parameters: substitutionValues,
+        transaction: driver._tx,
+        cancelToken: PostgresNativeDriver._cancelToken,
+      )
+      .then(PostgresNativeDriver._rows);
+}
+
+/// For the ORM only (not exported by the package):
+/// [PostgresNativeDriver.stream] of [driver] with `PgNativeRow`s.
+Stream<List<Map<String, dynamic>>> postgresModelStream(
+  PostgresNativeDriver driver,
+  String query,
+  Map<String, dynamic>? substitutionValues,
+  int chunkSize,
+) {
+  return driver.pool
+      .streamRows(
+        query,
+        parameters: substitutionValues,
+        transaction: driver._tx,
+        chunkSize: chunkSize,
+        cancelToken: PostgresNativeDriver._cancelToken,
+      )
+      .map(PostgresNativeDriver._rows);
+}

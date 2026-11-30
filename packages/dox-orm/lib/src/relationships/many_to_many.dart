@@ -118,7 +118,7 @@ Future<Map<String, List<M>>> getManyToMany<T, M>(
 
   /// filter matched values with local id value
   for (M r in results) {
-    String ownerId = (r as Model<M>).originalMap['_owner_id'].toString();
+    String ownerId = (r as Model<M>).$row['_owner_id'].toString();
     if (ret[ownerId] == null) {
       ret[ownerId] = <M>[];
     }
@@ -509,10 +509,10 @@ extension ManyToManyWrites<T> on Model<T> {
       /// the join makes `_owner_id` the owner key and the related key
       /// the pivot related key, so they are not read again
       if (p != null) ...<String, dynamic>{
-        p.foreignKey: originalMap['_owner_id'],
+        p.foreignKey: $row['_owner_id'],
         p.relatedForeignKey: relationKey(this, p.relatedKey),
       },
-      for (MapEntry<String, dynamic> e in originalMap.entries)
+      for (MapEntry<String, dynamic> e in $row.entries)
         if (e.key.startsWith(_pivotPrefix))
           e.key.substring(_pivotPrefix.length): e.value,
     };

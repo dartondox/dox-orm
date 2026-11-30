@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:dox_orm/dox_orm.dart';
 
 import 'count.dart';
+import 'drivers/model_rows.dart';
 import 'limit.dart';
 import 'order_by.dart';
 import 'query_state.dart';
@@ -138,7 +139,7 @@ mixin Get<T> implements SharedMixin<T> {
   /// List<Blog> blogs = await Blog().where('status', 'active').get();
   /// ```
   Future<List<T>> get() async {
-    List<Map<String, dynamic>> rows = await helper.runQuery(_buildQuery());
+    List<Map<String, dynamic>> rows = await helper.runRowsQuery(_buildQuery());
     _strictRows(rows);
     return _typed(await helper.formatResult(rows));
   }
@@ -966,8 +967,18 @@ mixin Get<T> implements SharedMixin<T> {
     if (shouldDebug) logger.log(sql, values, connection);
     Stream<List<Map<String, dynamic>>> chunks = DBDriver.withCancelToken(
       qb.cancelToken,
-      () =>
-          driver.stream(sql, substitutionValues: values, chunkSize: chunkSize),
+      () => helper.readsModels
+          ? ModelRows.stream(
+              driver,
+              sql,
+              substitutionValues: values,
+              chunkSize: chunkSize,
+            )
+          : driver.stream(
+              sql,
+              substitutionValues: values,
+              chunkSize: chunkSize,
+            ),
     );
     SqlQueryBuilder orm = SqlQueryBuilder();
     Stopwatch? watch = orm.startQueryWatch(connection);
@@ -1023,7 +1034,7 @@ mixin Get<T> implements SharedMixin<T> {
   /// the value of [key] in a row: a map, or a model (its original row)
   static dynamic _valueOfRow(dynamic row, String key) {
     if (row is Map) return row[key];
-    if (row is QueryBuilder) return row.originalMap[key];
+    if (row is QueryBuilder) return row.$row[key];
     return null;
   }
 
@@ -1094,7 +1105,7 @@ mixin Get<T> implements SharedMixin<T> {
   /// run [sql] and return the first row, or null
   Future<T?> _first(String sql) async {
     // ignore: always_specify_types
-    FutureOr<List> rows = helper.formatResult(await helper.runQuery(sql));
+    FutureOr<List> rows = helper.formatResult(await helper.runRowsQuery(sql));
     // ignore: always_specify_types
     List result = rows is Future<List> ? await rows : rows;
     return result.isEmpty ? null : _typed(result).first;
@@ -1148,7 +1159,7 @@ mixin Get<T> implements SharedMixin<T> {
     String query =
         "SELECT $selectQueryString FROM ${queryBuilder.getFromQuery()}"
         "${queryBuilder.getWhereQuery()}${queryBuilder.getLockQuery()}";
-    List<Map<String, dynamic>> rows = await helper.runQuery(query);
+    List<Map<String, dynamic>> rows = await helper.runRowsQuery(query);
     _strictRows(rows, isAll: true);
     return _typed(await helper.formatResult(rows));
   }

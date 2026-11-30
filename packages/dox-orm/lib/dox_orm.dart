@@ -10,9 +10,11 @@ export 'src/casts.dart';
 export 'src/database_transaction.dart';
 export 'src/drivers/db_driver.dart'
     hide SqlParam, findSqlParams, maxCachedSql, debugQuestionSqlCached;
-export 'src/drivers/mysql_native_driver.dart';
+export 'src/drivers/mysql_native_driver.dart'
+    hide mysqlModelRows, mysqlModelStream;
 export 'src/drivers/native_drivers.dart';
-export 'src/drivers/postgres_native_driver.dart';
+export 'src/drivers/postgres_native_driver.dart'
+    hide postgresModelRows, postgresModelStream;
 export 'src/drivers/replica_driver.dart';
 export 'src/drivers/statement_cache.dart';
 export 'src/join.dart' show JoinClause;
