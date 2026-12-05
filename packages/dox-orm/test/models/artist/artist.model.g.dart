@@ -8,7 +8,8 @@ part of 'artist.model.dart';
 
 // ignore_for_file: always_specify_types
 
-class ArtistGenerator extends Model<Artist> {
+class ArtistGenerator extends Model<Artist>
+    implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'id';
 
@@ -157,5 +158,63 @@ class ArtistGenerator extends Model<Artist> {
       ..createdAt = o.createdAt
       ..updatedAt = o.updatedAt;
     return true;
+  }
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Artist) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    Artist instance = this as Artist;
+    w.startObject();
+    if (all || !hide.contains('id')) {
+      w.key('id');
+      w.integer(instance.id);
+    }
+    if (all || !hide.contains('name')) {
+      w.key('name');
+      w.string(instance.name);
+    }
+    if (all || !hide.contains('created_at')) {
+      w.key('created_at');
+      w.dateTime(instance.createdAt);
+    }
+    if (all || !hide.contains('updated_at')) {
+      w.key('updated_at');
+      w.dateTime(instance.updatedAt);
+    }
+    List<String> preload = getPreload();
+    if (preload.contains('songs') && (all || !hide.contains('songs'))) {
+      w.key('songs');
+      w.value(instance.songs);
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Artist || hide.contains(key)) {
+      return missing;
+    }
+    Artist instance = this as Artist;
+    switch (key) {
+      case 'id':
+        return instance.id;
+      case 'name':
+        return instance.name;
+      case 'created_at':
+        return instance.createdAt?.toIso8601String();
+      case 'updated_at':
+        return instance.updatedAt?.toIso8601String();
+      case 'songs':
+        return getPreload().contains('songs') ? toMap(instance.songs) : missing;
+    }
+    return missing;
   }
 }

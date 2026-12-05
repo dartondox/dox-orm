@@ -8,7 +8,8 @@ part of 'comment.model.dart';
 
 // ignore_for_file: always_specify_types
 
-class CommentGenerator extends Model<Comment> {
+class CommentGenerator extends Model<Comment>
+    implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'id';
 
@@ -169,5 +170,78 @@ class CommentGenerator extends Model<Comment> {
       ..createdAt = o.createdAt
       ..updatedAt = o.updatedAt;
     return true;
+  }
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Comment) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    Comment instance = this as Comment;
+    w.startObject();
+    if (all || !hide.contains('id')) {
+      w.key('id');
+      w.integer(instance.id);
+    }
+    if (all || !hide.contains('body')) {
+      w.key('body');
+      w.string(instance.body);
+    }
+    if (all || !hide.contains('commentable_id')) {
+      w.key('commentable_id');
+      w.integer(instance.commentableId);
+    }
+    if (all || !hide.contains('commentable_type')) {
+      w.key('commentable_type');
+      w.string(instance.commentableType);
+    }
+    if (all || !hide.contains('created_at')) {
+      w.key('created_at');
+      w.dateTime(instance.createdAt);
+    }
+    if (all || !hide.contains('updated_at')) {
+      w.key('updated_at');
+      w.dateTime(instance.updatedAt);
+    }
+    List<String> preload = getPreload();
+    if (preload.contains('commentable') &&
+        (all || !hide.contains('commentable'))) {
+      w.key('commentable');
+      w.value(instance.commentable);
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Comment || hide.contains(key)) {
+      return missing;
+    }
+    Comment instance = this as Comment;
+    switch (key) {
+      case 'id':
+        return instance.id;
+      case 'body':
+        return instance.body;
+      case 'commentable_id':
+        return instance.commentableId;
+      case 'commentable_type':
+        return instance.commentableType;
+      case 'created_at':
+        return instance.createdAt?.toIso8601String();
+      case 'updated_at':
+        return instance.updatedAt?.toIso8601String();
+      case 'commentable':
+        return getPreload().contains('commentable')
+            ? toMap(instance.commentable)
+            : missing;
+    }
+    return missing;
   }
 }

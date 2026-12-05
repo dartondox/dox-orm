@@ -8,7 +8,9 @@ part of 'letter.model.dart';
 
 // ignore_for_file: always_specify_types
 
-class LetterGenerator extends Model<Letter> with SoftDeletes<Letter> {
+class LetterGenerator extends Model<Letter>
+    with SoftDeletes<Letter>
+    implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'id';
 
@@ -160,5 +162,74 @@ class LetterGenerator extends Model<Letter> with SoftDeletes<Letter> {
       ..createdAt = o.createdAt
       ..updatedAt = o.updatedAt;
     return true;
+  }
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Letter) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    Letter instance = this as Letter;
+    w.startObject();
+    if (all || !hide.contains('id')) {
+      w.key('id');
+      w.integer(instance.id);
+    }
+    if (all || !hide.contains('title')) {
+      w.key('title');
+      w.string(instance.title);
+    }
+    if (all || !hide.contains('citizen_id')) {
+      w.key('citizen_id');
+      w.integer(instance.citizenId);
+    }
+    if (all || !hide.contains('writer_ref')) {
+      w.key('writer_ref');
+      w.string(instance.writerRef);
+    }
+    if (all || !hide.contains('deleted_at')) {
+      w.key('deleted_at');
+      w.dateTime(instance.deletedAt);
+    }
+    if (all || !hide.contains('created_at')) {
+      w.key('created_at');
+      w.dateTime(instance.createdAt);
+    }
+    if (all || !hide.contains('updated_at')) {
+      w.key('updated_at');
+      w.dateTime(instance.updatedAt);
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Letter || hide.contains(key)) {
+      return missing;
+    }
+    Letter instance = this as Letter;
+    switch (key) {
+      case 'id':
+        return instance.id;
+      case 'title':
+        return instance.title;
+      case 'citizen_id':
+        return instance.citizenId;
+      case 'writer_ref':
+        return instance.writerRef;
+      case 'deleted_at':
+        return instance.deletedAt?.toIso8601String();
+      case 'created_at':
+        return instance.createdAt?.toIso8601String();
+      case 'updated_at':
+        return instance.updatedAt?.toIso8601String();
+    }
+    return missing;
   }
 }

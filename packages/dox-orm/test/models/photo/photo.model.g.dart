@@ -8,7 +8,8 @@ part of 'photo.model.dart';
 
 // ignore_for_file: always_specify_types
 
-class PhotoGenerator extends Model<Photo> {
+class PhotoGenerator extends Model<Photo>
+    implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'id';
 
@@ -174,5 +175,74 @@ class PhotoGenerator extends Model<Photo> {
       ..createdAt = o.createdAt
       ..updatedAt = o.updatedAt;
     return true;
+  }
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Photo) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    Photo instance = this as Photo;
+    w.startObject();
+    if (all || !hide.contains('id')) {
+      w.key('id');
+      w.integer(instance.id);
+    }
+    if (all || !hide.contains('title')) {
+      w.key('title');
+      w.string(instance.title);
+    }
+    if (all || !hide.contains('created_at')) {
+      w.key('created_at');
+      w.dateTime(instance.createdAt);
+    }
+    if (all || !hide.contains('updated_at')) {
+      w.key('updated_at');
+      w.dateTime(instance.updatedAt);
+    }
+    List<String> preload = getPreload();
+    if (preload.contains('comments') && (all || !hide.contains('comments'))) {
+      w.key('comments');
+      w.value(instance.comments);
+    }
+    if (preload.contains('latestComment') &&
+        (all || !hide.contains('latest_comment'))) {
+      w.key('latest_comment');
+      w.value(instance.latestComment);
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Photo || hide.contains(key)) {
+      return missing;
+    }
+    Photo instance = this as Photo;
+    switch (key) {
+      case 'id':
+        return instance.id;
+      case 'title':
+        return instance.title;
+      case 'created_at':
+        return instance.createdAt?.toIso8601String();
+      case 'updated_at':
+        return instance.updatedAt?.toIso8601String();
+      case 'comments':
+        return getPreload().contains('comments')
+            ? toMap(instance.comments)
+            : missing;
+      case 'latest_comment':
+        return getPreload().contains('latestComment')
+            ? toMap(instance.latestComment)
+            : missing;
+    }
+    return missing;
   }
 }

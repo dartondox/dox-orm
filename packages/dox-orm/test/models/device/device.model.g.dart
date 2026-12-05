@@ -8,7 +8,8 @@ part of 'device.model.dart';
 
 // ignore_for_file: always_specify_types
 
-class DeviceGenerator extends Model<Device> {
+class DeviceGenerator extends Model<Device>
+    implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'uuid';
 
@@ -127,5 +128,56 @@ class DeviceGenerator extends Model<Device> {
       ..createdAt = o.createdAt
       ..updatedAt = o.updatedAt;
     return true;
+  }
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Device) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    Device instance = this as Device;
+    w.startObject();
+    if (all || !hide.contains('uuid')) {
+      w.key('uuid');
+      w.string(instance.uuid);
+    }
+    if (all || !hide.contains('name')) {
+      w.key('name');
+      w.string(instance.name);
+    }
+    if (all || !hide.contains('created_at')) {
+      w.key('created_at');
+      w.dateTime(instance.createdAt);
+    }
+    if (all || !hide.contains('updated_at')) {
+      w.key('updated_at');
+      w.dateTime(instance.updatedAt);
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Device || hide.contains(key)) {
+      return missing;
+    }
+    Device instance = this as Device;
+    switch (key) {
+      case 'uuid':
+        return instance.uuid;
+      case 'name':
+        return instance.name;
+      case 'created_at':
+        return instance.createdAt?.toIso8601String();
+      case 'updated_at':
+        return instance.updatedAt?.toIso8601String();
+    }
+    return missing;
   }
 }

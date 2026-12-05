@@ -8,7 +8,7 @@ part of 'book.model.dart';
 
 // ignore_for_file: always_specify_types
 
-class BookGenerator extends Model<Book> {
+class BookGenerator extends Model<Book> implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'id';
 
@@ -137,5 +137,62 @@ class BookGenerator extends Model<Book> {
       ..createdAt = o.createdAt
       ..updatedAt = o.updatedAt;
     return true;
+  }
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Book) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    Book instance = this as Book;
+    w.startObject();
+    if (all || !hide.contains('id')) {
+      w.key('id');
+      w.integer(instance.id);
+    }
+    if (all || !hide.contains('title')) {
+      w.key('title');
+      w.string(instance.title);
+    }
+    if (all || !hide.contains('author_code')) {
+      w.key('author_code');
+      w.string(instance.authorCode);
+    }
+    if (all || !hide.contains('created_at')) {
+      w.key('created_at');
+      w.dateTime(instance.createdAt);
+    }
+    if (all || !hide.contains('updated_at')) {
+      w.key('updated_at');
+      w.dateTime(instance.updatedAt);
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Book || hide.contains(key)) {
+      return missing;
+    }
+    Book instance = this as Book;
+    switch (key) {
+      case 'id':
+        return instance.id;
+      case 'title':
+        return instance.title;
+      case 'author_code':
+        return instance.authorCode;
+      case 'created_at':
+        return instance.createdAt?.toIso8601String();
+      case 'updated_at':
+        return instance.updatedAt?.toIso8601String();
+    }
+    return missing;
   }
 }

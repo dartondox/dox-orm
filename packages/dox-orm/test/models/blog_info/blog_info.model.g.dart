@@ -8,7 +8,8 @@ part of 'blog_info.model.dart';
 
 // ignore_for_file: always_specify_types
 
-class BlogInfoGenerator extends Model<BlogInfo> {
+class BlogInfoGenerator extends Model<BlogInfo>
+    implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'id';
 
@@ -167,5 +168,75 @@ class BlogInfoGenerator extends Model<BlogInfo> {
   void setComputedValues(Map<String, dynamic> map) {
     BlogInfo instance = this as BlogInfo;
     map['has_info'] = instance.hasInfo;
+  }
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != BlogInfo) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    BlogInfo instance = this as BlogInfo;
+    w.startObject();
+    if (all || !hide.contains('id')) {
+      w.key('id');
+      w.integer(instance.id);
+    }
+    if (all || !hide.contains('info')) {
+      w.key('info');
+      w.value(instance.info);
+    }
+    if (all || !hide.contains('blog_id')) {
+      w.key('blog_id');
+      w.integer(instance.blogId);
+    }
+    if (all || !hide.contains('created_at')) {
+      w.key('created_at');
+      w.dateTime(instance.createdAt);
+    }
+    if (all || !hide.contains('updated_at')) {
+      w.key('updated_at');
+      w.dateTime(instance.updatedAt);
+    }
+    List<String> preload = getPreload();
+    if (preload.contains('blog') && (all || !hide.contains('blog'))) {
+      w.key('blog');
+      w.value(instance.blog);
+    }
+    if (all || !hide.contains('has_info')) {
+      w.key('has_info');
+      w.value(instance.hasInfo);
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != BlogInfo || hide.contains(key)) {
+      return missing;
+    }
+    BlogInfo instance = this as BlogInfo;
+    switch (key) {
+      case 'id':
+        return instance.id;
+      case 'info':
+        return instance.info;
+      case 'blog_id':
+        return instance.blogId;
+      case 'created_at':
+        return instance.createdAt?.toIso8601String();
+      case 'updated_at':
+        return instance.updatedAt?.toIso8601String();
+      case 'blog':
+        return getPreload().contains('blog') ? toMap(instance.blog) : missing;
+      case 'has_info':
+        return instance.hasInfo;
+    }
+    return missing;
   }
 }

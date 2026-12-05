@@ -39,6 +39,51 @@ void sameJson(Object? value) {
       ? value.map((dynamic e) => e.toJson()).toList()
       : (value as dynamic).toJson();
   expect(utf8.decode(JSON.bytes(value)), jsonEncode(plain));
+  for (Object? model in value is List ? value : <Object?>[value]) {
+    sameReadJson(model);
+  }
+}
+
+/// what `readJson()` gives for a key it does not have
+const Object _missing = Object();
+
+/// The template engine of dox_view reads one key of a model with
+/// `readJson()` when the generator made one, and else from `toJson()`.
+/// Each value that `readJson()` gives must be the value of `toJson()`.
+/// A key that `toJson()` does not have must give [_missing], so the
+/// engine reads the map of `toJson()` (for `length`, `keys`, and so on).
+void sameReadJson(Object? model) {
+  if (model is! JsonReadable) return;
+  Map<String, dynamic> json = (model as dynamic).toJson();
+  for (MapEntry<String, dynamic> e in json.entries) {
+    Object? read = model.readJson(e.key, _missing);
+    if (identical(read, _missing)) continue;
+    expect(read, e.value, reason: e.key);
+  }
+  for (String key in <String>[
+    'none',
+    'length',
+    'keys',
+    'pivot',
+    'books',
+    'first_book',
+    'tags',
+    'blog',
+    'title',
+    'id',
+    'created_at',
+  ]) {
+    if (json.containsKey(key)) continue;
+    expect(model.readJson(key, _missing), same(_missing), reason: key);
+  }
+}
+
+/// the number of keys of [model] that `readJson()` gives with no map
+int fastKeys(JsonReadable model) {
+  Map<String, dynamic> json = (model as dynamic).toJson();
+  return json.keys
+      .where((String k) => !identical(model.readJson(k, _missing), _missing))
+      .length;
 }
 
 void main() async {
@@ -171,6 +216,10 @@ void main() async {
       sameJson(books);
       sameJson(books.first);
       sameJson(await Author().get());
+
+      /// a plain row reads each key with no map
+      expect(fastKeys(books.first), books.first.toJson().length);
+      expect(books.first.readJson('title', _missing), 'a1');
     });
 
     test('a model in a map and in a list', () async {
@@ -202,6 +251,7 @@ void main() async {
         utf8.decode(JSON.bytes(authors[0])),
         contains('"books":[{"id":1,"title":"a1"'),
       );
+      expect(fastKeys(authors[0]), authors[0].toJson().length);
 
       /// a relation that was not preloaded has no key
       List<Author> plain = await Author().get();
