@@ -8,7 +8,8 @@ part of 'owner.model.dart';
 
 // ignore_for_file: always_specify_types
 
-class OwnerGenerator extends Model<Owner> {
+class OwnerGenerator extends Model<Owner>
+    implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'id';
 
@@ -153,11 +154,63 @@ class OwnerGenerator extends Model<Owner> {
       ..name = o.name;
     return true;
   }
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Owner) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    Owner instance = this as Owner;
+    w.startObject();
+    if (all || !hide.contains('id')) {
+      w.key('id');
+      w.integer(instance.id);
+    }
+    if (all || !hide.contains('name')) {
+      w.key('name');
+      w.string(instance.name);
+    }
+    List<String> preload = getPreload();
+    if (preload.contains('pets') && (all || !hide.contains('pets'))) {
+      w.key('pets');
+      w.value(instance.pets);
+    }
+    if (preload.contains('firstPet') && (all || !hide.contains('first_pet'))) {
+      w.key('first_pet');
+      w.value(instance.firstPet);
+    }
+    if (preload.contains('clubs') && (all || !hide.contains('clubs'))) {
+      w.key('clubs');
+      w.value(instance.clubs);
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Owner || hide.contains(key)) {
+      return missing;
+    }
+    Owner instance = this as Owner;
+    switch (key) {
+      case 'id':
+        return instance.id;
+      case 'name':
+        return instance.name;
+    }
+    return missing;
+  }
 }
 
 // ignore_for_file: always_specify_types
 
-class PetGenerator extends Model<Pet> {
+class PetGenerator extends Model<Pet> implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'id';
 
@@ -279,11 +332,61 @@ class PetGenerator extends Model<Pet> {
       ..ownerId = o.ownerId;
     return true;
   }
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Pet) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    Pet instance = this as Pet;
+    w.startObject();
+    if (all || !hide.contains('id')) {
+      w.key('id');
+      w.integer(instance.id);
+    }
+    if (all || !hide.contains('name')) {
+      w.key('name');
+      w.string(instance.name);
+    }
+    if (all || !hide.contains('owner_id')) {
+      w.key('owner_id');
+      w.integer(instance.ownerId);
+    }
+    List<String> preload = getPreload();
+    if (preload.contains('owner') && (all || !hide.contains('owner'))) {
+      w.key('owner');
+      w.value(instance.owner);
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Pet || hide.contains(key)) {
+      return missing;
+    }
+    Pet instance = this as Pet;
+    switch (key) {
+      case 'id':
+        return instance.id;
+      case 'name':
+        return instance.name;
+      case 'owner_id':
+        return instance.ownerId;
+    }
+    return missing;
+  }
 }
 
 // ignore_for_file: always_specify_types
 
-class ClubGenerator extends Model<Club> {
+class ClubGenerator extends Model<Club> implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'id';
 
@@ -376,5 +479,44 @@ class ClubGenerator extends Model<Club> {
       ..id = o.id
       ..name = o.name;
     return true;
+  }
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Club) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    Club instance = this as Club;
+    w.startObject();
+    if (all || !hide.contains('id')) {
+      w.key('id');
+      w.integer(instance.id);
+    }
+    if (all || !hide.contains('name')) {
+      w.key('name');
+      w.string(instance.name);
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Club || hide.contains(key)) {
+      return missing;
+    }
+    Club instance = this as Club;
+    switch (key) {
+      case 'id':
+        return instance.id;
+      case 'name':
+        return instance.name;
+    }
+    return missing;
   }
 }

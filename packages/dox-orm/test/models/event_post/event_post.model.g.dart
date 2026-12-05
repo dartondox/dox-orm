@@ -8,7 +8,9 @@ part of 'event_post.model.dart';
 
 // ignore_for_file: always_specify_types
 
-class EventPostGenerator extends Model<EventPost> with SoftDeletes<EventPost> {
+class EventPostGenerator extends Model<EventPost>
+    with SoftDeletes<EventPost>
+    implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'id';
 
@@ -147,4 +149,61 @@ class EventPostGenerator extends Model<EventPost> with SoftDeletes<EventPost> {
 
   @override
   bool get hasModelHooks => true;
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != EventPost) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    EventPost instance = this as EventPost;
+    w.startObject();
+    if (all || !hide.contains('id')) {
+      w.key('id');
+      w.integer(instance.id);
+    }
+    if (all || !hide.contains('title')) {
+      w.key('title');
+      w.string(instance.title);
+    }
+    if (all || !hide.contains('deleted_at')) {
+      w.key('deleted_at');
+      w.dateTime(instance.deletedAt);
+    }
+    if (all || !hide.contains('created_at')) {
+      w.key('created_at');
+      w.dateTime(instance.createdAt);
+    }
+    if (all || !hide.contains('updated_at')) {
+      w.key('updated_at');
+      w.dateTime(instance.updatedAt);
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != EventPost || hide.contains(key)) {
+      return missing;
+    }
+    EventPost instance = this as EventPost;
+    switch (key) {
+      case 'id':
+        return instance.id;
+      case 'title':
+        return instance.title;
+      case 'deleted_at':
+        return instance.deletedAt?.toIso8601String();
+      case 'created_at':
+        return instance.createdAt?.toIso8601String();
+      case 'updated_at':
+        return instance.updatedAt?.toIso8601String();
+    }
+    return missing;
+  }
 }

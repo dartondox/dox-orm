@@ -8,7 +8,7 @@ part of 'song.model.dart';
 
 // ignore_for_file: always_specify_types
 
-class SongGenerator extends Model<Song> {
+class SongGenerator extends Model<Song> implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'id';
 
@@ -146,5 +146,61 @@ class SongGenerator extends Model<Song> {
       ..createdAt = o.createdAt
       ..updatedAt = o.updatedAt;
     return true;
+  }
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Song) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    Song instance = this as Song;
+    w.startObject();
+    if (all || !hide.contains('id')) {
+      w.key('id');
+      w.integer(instance.id);
+    }
+    if (all || !hide.contains('title')) {
+      w.key('title');
+      w.string(instance.title);
+    }
+    if (all || !hide.contains('created_at')) {
+      w.key('created_at');
+      w.dateTime(instance.createdAt);
+    }
+    if (all || !hide.contains('updated_at')) {
+      w.key('updated_at');
+      w.dateTime(instance.updatedAt);
+    }
+    List<String> preload = getPreload();
+    if (preload.contains('artists') && (all || !hide.contains('artists'))) {
+      w.key('artists');
+      w.value(instance.artists);
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Song || hide.contains(key)) {
+      return missing;
+    }
+    Song instance = this as Song;
+    switch (key) {
+      case 'id':
+        return instance.id;
+      case 'title':
+        return instance.title;
+      case 'created_at':
+        return instance.createdAt?.toIso8601String();
+      case 'updated_at':
+        return instance.updatedAt?.toIso8601String();
+    }
+    return missing;
   }
 }

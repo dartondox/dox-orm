@@ -8,7 +8,8 @@ part of 'setting.model.dart';
 
 // ignore_for_file: always_specify_types
 
-class SettingGenerator extends Model<Setting> {
+class SettingGenerator extends Model<Setting>
+    implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'id';
 
@@ -98,5 +99,44 @@ class SettingGenerator extends Model<Setting> {
       ..id = o.id
       ..name = o.name;
     return true;
+  }
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Setting) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    Setting instance = this as Setting;
+    w.startObject();
+    if (all || !hide.contains('id')) {
+      w.key('id');
+      w.integer(instance.id);
+    }
+    if (all || !hide.contains('name')) {
+      w.key('name');
+      w.string(instance.name);
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Setting || hide.contains(key)) {
+      return missing;
+    }
+    Setting instance = this as Setting;
+    switch (key) {
+      case 'id':
+        return instance.id;
+      case 'name':
+        return instance.name;
+    }
+    return missing;
   }
 }

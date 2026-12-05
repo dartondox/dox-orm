@@ -8,7 +8,9 @@ part of 'citizen.model.dart';
 
 // ignore_for_file: always_specify_types
 
-class CitizenGenerator extends Model<Citizen> with SoftDeletes<Citizen> {
+class CitizenGenerator extends Model<Citizen>
+    with SoftDeletes<Citizen>
+    implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'id';
 
@@ -207,5 +209,92 @@ class CitizenGenerator extends Model<Citizen> with SoftDeletes<Citizen> {
       ..createdAt = o.createdAt
       ..updatedAt = o.updatedAt;
     return true;
+  }
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Citizen) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    Citizen instance = this as Citizen;
+    w.startObject();
+    if (all || !hide.contains('id')) {
+      w.key('id');
+      w.integer(instance.id);
+    }
+    if (all || !hide.contains('name')) {
+      w.key('name');
+      w.string(instance.name);
+    }
+    if (all || !hide.contains('country_id')) {
+      w.key('country_id');
+      w.integer(instance.countryId);
+    }
+    if (all || !hide.contains('home_code')) {
+      w.key('home_code');
+      w.string(instance.homeCode);
+    }
+    if (all || !hide.contains('ref')) {
+      w.key('ref');
+      w.string(instance.ref);
+    }
+    if (all || !hide.contains('manager_id')) {
+      w.key('manager_id');
+      w.integer(instance.managerId);
+    }
+    if (all || !hide.contains('deleted_at')) {
+      w.key('deleted_at');
+      w.dateTime(instance.deletedAt);
+    }
+    if (all || !hide.contains('created_at')) {
+      w.key('created_at');
+      w.dateTime(instance.createdAt);
+    }
+    if (all || !hide.contains('updated_at')) {
+      w.key('updated_at');
+      w.dateTime(instance.updatedAt);
+    }
+    List<String> preload = getPreload();
+    if (preload.contains('teamLetters') &&
+        (all || !hide.contains('team_letters'))) {
+      w.key('team_letters');
+      w.value(instance.teamLetters);
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Citizen || hide.contains(key)) {
+      return missing;
+    }
+    Citizen instance = this as Citizen;
+    switch (key) {
+      case 'id':
+        return instance.id;
+      case 'name':
+        return instance.name;
+      case 'country_id':
+        return instance.countryId;
+      case 'home_code':
+        return instance.homeCode;
+      case 'ref':
+        return instance.ref;
+      case 'manager_id':
+        return instance.managerId;
+      case 'deleted_at':
+        return instance.deletedAt?.toIso8601String();
+      case 'created_at':
+        return instance.createdAt?.toIso8601String();
+      case 'updated_at':
+        return instance.updatedAt?.toIso8601String();
+    }
+    return missing;
   }
 }

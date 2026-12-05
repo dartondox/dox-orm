@@ -8,7 +8,8 @@ part of 'enum_item.model.dart';
 
 // ignore_for_file: always_specify_types
 
-class EnumItemGenerator extends Model<EnumItem> {
+class EnumItemGenerator extends Model<EnumItem>
+    implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'id';
 
@@ -149,5 +150,68 @@ class EnumItemGenerator extends Model<EnumItem> {
       ..fallback = o.fallback
       ..kind = o.kind;
     return true;
+  }
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != EnumItem) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    EnumItem instance = this as EnumItem;
+    w.startObject();
+    if (all || !hide.contains('id')) {
+      w.key('id');
+      w.integer(instance.id);
+    }
+    if (all || !hide.contains('title')) {
+      w.key('title');
+      w.string(instance.title);
+    }
+    if (all || !hide.contains('status')) {
+      w.key('status');
+      w.value(_statusCast.set(instance.status));
+    }
+    if (all || !hide.contains('level')) {
+      w.key('level');
+      w.value(_levelCast.set(instance.level));
+    }
+    if (all || !hide.contains('fallback')) {
+      w.key('fallback');
+      w.value(_fallbackCast.set(instance.fallback));
+    }
+    if (all || !hide.contains('kind')) {
+      w.key('kind');
+      w.value(_kindCast.set(instance.kind));
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != EnumItem || hide.contains(key)) {
+      return missing;
+    }
+    EnumItem instance = this as EnumItem;
+    switch (key) {
+      case 'id':
+        return instance.id;
+      case 'title':
+        return instance.title;
+      case 'status':
+        return _statusCast.set(instance.status);
+      case 'level':
+        return _levelCast.set(instance.level);
+      case 'fallback':
+        return _fallbackCast.set(instance.fallback);
+      case 'kind':
+        return _kindCast.set(instance.kind);
+    }
+    return missing;
   }
 }

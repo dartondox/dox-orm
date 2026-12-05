@@ -8,7 +8,8 @@ part of 'author.model.dart';
 
 // ignore_for_file: always_specify_types
 
-class AuthorGenerator extends Model<Author> {
+class AuthorGenerator extends Model<Author>
+    implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'id';
 
@@ -194,5 +195,70 @@ class AuthorGenerator extends Model<Author> {
       ..createdAt = o.createdAt
       ..updatedAt = o.updatedAt;
     return true;
+  }
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Author) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    Author instance = this as Author;
+    w.startObject();
+    if (all || !hide.contains('id')) {
+      w.key('id');
+      w.integer(instance.id);
+    }
+    if (all || !hide.contains('code')) {
+      w.key('code');
+      w.string(instance.code);
+    }
+    if (all || !hide.contains('created_at')) {
+      w.key('created_at');
+      w.dateTime(instance.createdAt);
+    }
+    if (all || !hide.contains('updated_at')) {
+      w.key('updated_at');
+      w.dateTime(instance.updatedAt);
+    }
+    List<String> preload = getPreload();
+    if (preload.contains('books') && (all || !hide.contains('books'))) {
+      w.key('books');
+      w.value(instance.books);
+    }
+    if (preload.contains('firstBook') &&
+        (all || !hide.contains('first_book'))) {
+      w.key('first_book');
+      w.value(instance.firstBook);
+    }
+    if (preload.contains('tags') && (all || !hide.contains('tags'))) {
+      w.key('tags');
+      w.value(instance.tags);
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Author || hide.contains(key)) {
+      return missing;
+    }
+    Author instance = this as Author;
+    switch (key) {
+      case 'id':
+        return instance.id;
+      case 'code':
+        return instance.code;
+      case 'created_at':
+        return instance.createdAt?.toIso8601String();
+      case 'updated_at':
+        return instance.updatedAt?.toIso8601String();
+    }
+    return missing;
   }
 }

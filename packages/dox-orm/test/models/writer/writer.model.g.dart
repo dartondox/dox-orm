@@ -8,7 +8,9 @@ part of 'writer.model.dart';
 
 // ignore_for_file: always_specify_types
 
-class WriterGenerator extends Model<Writer> with SoftDeletes<Writer> {
+class WriterGenerator extends Model<Writer>
+    with SoftDeletes<Writer>
+    implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'id';
 
@@ -214,11 +216,82 @@ class WriterGenerator extends Model<Writer> with SoftDeletes<Writer> {
       ..deletedAt = o.deletedAt;
     return true;
   }
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Writer) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    Writer instance = this as Writer;
+    w.startObject();
+    if (all || !hide.contains('id')) {
+      w.key('id');
+      w.integer(instance.id);
+    }
+    if (all || !hide.contains('name')) {
+      w.key('name');
+      w.string(instance.name);
+    }
+    if (all || !hide.contains('deleted_at')) {
+      w.key('deleted_at');
+      w.dateTime(instance.deletedAt);
+    }
+    List<String> preload = getPreload();
+    if (preload.contains('articles') && (all || !hide.contains('articles'))) {
+      w.key('articles');
+      w.value(instance.articles);
+    }
+    if (preload.contains('firstArticle') &&
+        (all || !hide.contains('first_article'))) {
+      w.key('first_article');
+      w.value(instance.firstArticle);
+    }
+    if (preload.contains('publishedArticles') &&
+        (all || !hide.contains('published_articles'))) {
+      w.key('published_articles');
+      w.value(instance.publishedArticles);
+    }
+    if (preload.contains('topics') && (all || !hide.contains('topics'))) {
+      w.key('topics');
+      w.value(instance.topics);
+    }
+    if (preload.contains('remarkedArticles') &&
+        (all || !hide.contains('remarked_articles'))) {
+      w.key('remarked_articles');
+      w.value(instance.remarkedArticles);
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Writer || hide.contains(key)) {
+      return missing;
+    }
+    Writer instance = this as Writer;
+    switch (key) {
+      case 'id':
+        return instance.id;
+      case 'name':
+        return instance.name;
+      case 'deleted_at':
+        return instance.deletedAt?.toIso8601String();
+    }
+    return missing;
+  }
 }
 
 // ignore_for_file: always_specify_types
 
-class ArticleGenerator extends Model<Article> with SoftDeletes<Article> {
+class ArticleGenerator extends Model<Article>
+    with SoftDeletes<Article>
+    implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'id';
 
@@ -385,11 +458,79 @@ class ArticleGenerator extends Model<Article> with SoftDeletes<Article> {
       ..deletedAt = o.deletedAt;
     return true;
   }
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Article) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    Article instance = this as Article;
+    w.startObject();
+    if (all || !hide.contains('id')) {
+      w.key('id');
+      w.integer(instance.id);
+    }
+    if (all || !hide.contains('title')) {
+      w.key('title');
+      w.string(instance.title);
+    }
+    if (all || !hide.contains('published')) {
+      w.key('published');
+      w.value(_publishedCast.set(instance.published));
+    }
+    if (all || !hide.contains('writer_id')) {
+      w.key('writer_id');
+      w.integer(instance.writerId);
+    }
+    if (all || !hide.contains('deleted_at')) {
+      w.key('deleted_at');
+      w.dateTime(instance.deletedAt);
+    }
+    List<String> preload = getPreload();
+    if (preload.contains('writer') && (all || !hide.contains('writer'))) {
+      w.key('writer');
+      w.value(instance.writer);
+    }
+    if (preload.contains('remarks') && (all || !hide.contains('remarks'))) {
+      w.key('remarks');
+      w.value(instance.remarks);
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Article || hide.contains(key)) {
+      return missing;
+    }
+    Article instance = this as Article;
+    switch (key) {
+      case 'id':
+        return instance.id;
+      case 'title':
+        return instance.title;
+      case 'published':
+        return _publishedCast.set(instance.published);
+      case 'writer_id':
+        return instance.writerId;
+      case 'deleted_at':
+        return instance.deletedAt?.toIso8601String();
+    }
+    return missing;
+  }
 }
 
 // ignore_for_file: always_specify_types
 
-class TopicGenerator extends Model<Topic> with SoftDeletes<Topic> {
+class TopicGenerator extends Model<Topic>
+    with SoftDeletes<Topic>
+    implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'id';
 
@@ -495,11 +636,57 @@ class TopicGenerator extends Model<Topic> with SoftDeletes<Topic> {
       ..deletedAt = o.deletedAt;
     return true;
   }
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Topic) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    Topic instance = this as Topic;
+    w.startObject();
+    if (all || !hide.contains('id')) {
+      w.key('id');
+      w.integer(instance.id);
+    }
+    if (all || !hide.contains('name')) {
+      w.key('name');
+      w.string(instance.name);
+    }
+    if (all || !hide.contains('deleted_at')) {
+      w.key('deleted_at');
+      w.dateTime(instance.deletedAt);
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Topic || hide.contains(key)) {
+      return missing;
+    }
+    Topic instance = this as Topic;
+    switch (key) {
+      case 'id':
+        return instance.id;
+      case 'name':
+        return instance.name;
+      case 'deleted_at':
+        return instance.deletedAt?.toIso8601String();
+    }
+    return missing;
+  }
 }
 
 // ignore_for_file: always_specify_types
 
-class RemarkGenerator extends Model<Remark> {
+class RemarkGenerator extends Model<Remark>
+    implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'id';
 
@@ -602,11 +789,58 @@ class RemarkGenerator extends Model<Remark> {
       ..articleId = o.articleId;
     return true;
   }
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Remark) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    Remark instance = this as Remark;
+    w.startObject();
+    if (all || !hide.contains('id')) {
+      w.key('id');
+      w.integer(instance.id);
+    }
+    if (all || !hide.contains('body')) {
+      w.key('body');
+      w.string(instance.body);
+    }
+    if (all || !hide.contains('article_id')) {
+      w.key('article_id');
+      w.integer(instance.articleId);
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Remark || hide.contains(key)) {
+      return missing;
+    }
+    Remark instance = this as Remark;
+    switch (key) {
+      case 'id':
+        return instance.id;
+      case 'body':
+        return instance.body;
+      case 'article_id':
+        return instance.articleId;
+    }
+    return missing;
+  }
 }
 
 // ignore_for_file: always_specify_types
 
-class SectionGenerator extends Model<Section> with SoftDeletes<Section> {
+class SectionGenerator extends Model<Section>
+    with SoftDeletes<Section>
+    implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'id';
 
@@ -769,5 +1003,65 @@ class SectionGenerator extends Model<Section> with SoftDeletes<Section> {
       ..parentId = o.parentId
       ..deletedAt = o.deletedAt;
     return true;
+  }
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Section) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    Section instance = this as Section;
+    w.startObject();
+    if (all || !hide.contains('id')) {
+      w.key('id');
+      w.integer(instance.id);
+    }
+    if (all || !hide.contains('name')) {
+      w.key('name');
+      w.string(instance.name);
+    }
+    if (all || !hide.contains('parent_id')) {
+      w.key('parent_id');
+      w.integer(instance.parentId);
+    }
+    if (all || !hide.contains('deleted_at')) {
+      w.key('deleted_at');
+      w.dateTime(instance.deletedAt);
+    }
+    List<String> preload = getPreload();
+    if (preload.contains('parent') && (all || !hide.contains('parent'))) {
+      w.key('parent');
+      w.value(instance.parent);
+    }
+    if (preload.contains('children') && (all || !hide.contains('children'))) {
+      w.key('children');
+      w.value(instance.children);
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Section || hide.contains(key)) {
+      return missing;
+    }
+    Section instance = this as Section;
+    switch (key) {
+      case 'id':
+        return instance.id;
+      case 'name':
+        return instance.name;
+      case 'parent_id':
+        return instance.parentId;
+      case 'deleted_at':
+        return instance.deletedAt?.toIso8601String();
+    }
+    return missing;
   }
 }

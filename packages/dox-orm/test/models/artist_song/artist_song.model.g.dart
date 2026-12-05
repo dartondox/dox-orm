@@ -8,7 +8,8 @@ part of 'artist_song.model.dart';
 
 // ignore_for_file: always_specify_types
 
-class ArtistSongGenerator extends Model<ArtistSong> {
+class ArtistSongGenerator extends Model<ArtistSong>
+    implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'id';
 
@@ -137,5 +138,62 @@ class ArtistSongGenerator extends Model<ArtistSong> {
       ..createdAt = o.createdAt
       ..updatedAt = o.updatedAt;
     return true;
+  }
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != ArtistSong) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    ArtistSong instance = this as ArtistSong;
+    w.startObject();
+    if (all || !hide.contains('id')) {
+      w.key('id');
+      w.integer(instance.id);
+    }
+    if (all || !hide.contains('blog_id')) {
+      w.key('blog_id');
+      w.integer(instance.songId);
+    }
+    if (all || !hide.contains('artist_id')) {
+      w.key('artist_id');
+      w.integer(instance.artistId);
+    }
+    if (all || !hide.contains('created_at')) {
+      w.key('created_at');
+      w.dateTime(instance.createdAt);
+    }
+    if (all || !hide.contains('updated_at')) {
+      w.key('updated_at');
+      w.dateTime(instance.updatedAt);
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != ArtistSong || hide.contains(key)) {
+      return missing;
+    }
+    ArtistSong instance = this as ArtistSong;
+    switch (key) {
+      case 'id':
+        return instance.id;
+      case 'blog_id':
+        return instance.songId;
+      case 'artist_id':
+        return instance.artistId;
+      case 'created_at':
+        return instance.createdAt?.toIso8601String();
+      case 'updated_at':
+        return instance.updatedAt?.toIso8601String();
+    }
+    return missing;
   }
 }

@@ -8,7 +8,8 @@ part of 'scoped_post.model.dart';
 
 // ignore_for_file: always_specify_types
 
-class ScopedPostGenerator extends Model<ScopedPost> {
+class ScopedPostGenerator extends Model<ScopedPost>
+    implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'id';
 
@@ -138,6 +139,63 @@ class ScopedPostGenerator extends Model<ScopedPost> {
       ..archived = o.archived
       ..views = o.views;
     return true;
+  }
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != ScopedPost) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    ScopedPost instance = this as ScopedPost;
+    w.startObject();
+    if (all || !hide.contains('id')) {
+      w.key('id');
+      w.integer(instance.id);
+    }
+    if (all || !hide.contains('title')) {
+      w.key('title');
+      w.string(instance.title);
+    }
+    if (all || !hide.contains('published')) {
+      w.key('published');
+      w.value(_publishedCast.set(instance.published));
+    }
+    if (all || !hide.contains('archived')) {
+      w.key('archived');
+      w.value(_archivedCast.set(instance.archived));
+    }
+    if (all || !hide.contains('views')) {
+      w.key('views');
+      w.integer(instance.views);
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != ScopedPost || hide.contains(key)) {
+      return missing;
+    }
+    ScopedPost instance = this as ScopedPost;
+    switch (key) {
+      case 'id':
+        return instance.id;
+      case 'title':
+        return instance.title;
+      case 'published':
+        return _publishedCast.set(instance.published);
+      case 'archived':
+        return _archivedCast.set(instance.archived);
+      case 'views':
+        return instance.views;
+    }
+    return missing;
   }
 }
 

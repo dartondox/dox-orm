@@ -8,7 +8,8 @@ part of 'country.model.dart';
 
 // ignore_for_file: always_specify_types
 
-class CountryGenerator extends Model<Country> {
+class CountryGenerator extends Model<Country>
+    implements JsonWritable, JsonReadable {
   @override
   String get primaryKey => 'id';
 
@@ -214,5 +215,77 @@ class CountryGenerator extends Model<Country> {
       ..createdAt = o.createdAt
       ..updatedAt = o.updatedAt;
     return true;
+  }
+
+  @override
+  void writeJson(JsonWriter w) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Country) {
+      w.value(toJson());
+      return;
+    }
+    bool all = hide.isEmpty;
+    Country instance = this as Country;
+    w.startObject();
+    if (all || !hide.contains('id')) {
+      w.key('id');
+      w.integer(instance.id);
+    }
+    if (all || !hide.contains('name')) {
+      w.key('name');
+      w.string(instance.name);
+    }
+    if (all || !hide.contains('code')) {
+      w.key('code');
+      w.string(instance.code);
+    }
+    if (all || !hide.contains('created_at')) {
+      w.key('created_at');
+      w.dateTime(instance.createdAt);
+    }
+    if (all || !hide.contains('updated_at')) {
+      w.key('updated_at');
+      w.dateTime(instance.updatedAt);
+    }
+    List<String> preload = getPreload();
+    if (preload.contains('letters') && (all || !hide.contains('letters'))) {
+      w.key('letters');
+      w.value(instance.letters);
+    }
+    if (preload.contains('latestLetter') &&
+        (all || !hide.contains('latest_letter'))) {
+      w.key('latest_letter');
+      w.value(instance.latestLetter);
+    }
+    if (preload.contains('lettersByCode') &&
+        (all || !hide.contains('letters_by_code'))) {
+      w.key('letters_by_code');
+      w.value(instance.lettersByCode);
+    }
+    w.endObject();
+  }
+
+  @override
+  Object? readJson(String key, Object? missing) {
+    List<String>? hide = $jsonHidden;
+    // a class that extends the model can have its own toJson()
+    if (hide == null || runtimeType != Country || hide.contains(key)) {
+      return missing;
+    }
+    Country instance = this as Country;
+    switch (key) {
+      case 'id':
+        return instance.id;
+      case 'name':
+        return instance.name;
+      case 'code':
+        return instance.code;
+      case 'created_at':
+        return instance.createdAt?.toIso8601String();
+      case 'updated_at':
+        return instance.updatedAt?.toIso8601String();
+    }
+    return missing;
   }
 }
