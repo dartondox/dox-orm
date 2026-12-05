@@ -212,8 +212,6 @@ class ArtistGenerator extends Model<Artist>
         return instance.createdAt?.toIso8601String();
       case 'updated_at':
         return instance.updatedAt?.toIso8601String();
-      case 'songs':
-        return getPreload().contains('songs') ? toMap(instance.songs) : missing;
     }
     return missing;
   }

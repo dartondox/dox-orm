@@ -49,14 +49,20 @@ const Object _missing = Object();
 
 /// The template engine of dox_view reads one key of a model with
 /// `readJson()` when the generator made one, and else from `toJson()`.
-/// Each value that `readJson()` gives must be the value of `toJson()`.
-/// A key that `toJson()` does not have must give [_missing], so the
-/// engine reads the map of `toJson()` (for `length`, `keys`, and so on).
+/// `readJson()` knows the columns only: each value it gives must be the
+/// value of `toJson()`. A relation, a computed value and a key that
+/// `toJson()` does not have must give [_missing], so the engine reads
+/// the map of `toJson()` that it keeps for the render.
 void sameReadJson(Object? model) {
   if (model is! JsonReadable) return;
+  List<String> columns = (model as Model<dynamic>).tableColumns;
   Map<String, dynamic> json = (model as dynamic).toJson();
   for (MapEntry<String, dynamic> e in json.entries) {
     Object? read = model.readJson(e.key, _missing);
+    if (!columns.contains(e.key)) {
+      expect(read, same(_missing), reason: e.key);
+      continue;
+    }
     if (identical(read, _missing)) continue;
     expect(read, e.value, reason: e.key);
   }
@@ -69,6 +75,7 @@ void sameReadJson(Object? model) {
     'first_book',
     'tags',
     'blog',
+    'has_info',
     'title',
     'id',
     'created_at',
@@ -251,7 +258,10 @@ void main() async {
         utf8.decode(JSON.bytes(authors[0])),
         contains('"books":[{"id":1,"title":"a1"'),
       );
-      expect(fastKeys(authors[0]), authors[0].toJson().length);
+
+      /// the columns with no map; the relations from toJson()
+      expect(fastKeys(authors[0]), authors[0].tableColumns.length);
+      expect(authors[0].readJson('books', _missing), same(_missing));
 
       /// a relation that was not preloaded has no key
       List<Author> plain = await Author().get();

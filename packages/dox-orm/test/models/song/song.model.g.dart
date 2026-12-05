@@ -200,10 +200,6 @@ class SongGenerator extends Model<Song> implements JsonWritable, JsonReadable {
         return instance.createdAt?.toIso8601String();
       case 'updated_at':
         return instance.updatedAt?.toIso8601String();
-      case 'artists':
-        return getPreload().contains('artists')
-            ? toMap(instance.artists)
-            : missing;
     }
     return missing;
   }

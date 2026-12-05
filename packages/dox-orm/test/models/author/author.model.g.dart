@@ -258,14 +258,6 @@ class AuthorGenerator extends Model<Author>
         return instance.createdAt?.toIso8601String();
       case 'updated_at':
         return instance.updatedAt?.toIso8601String();
-      case 'books':
-        return getPreload().contains('books') ? toMap(instance.books) : missing;
-      case 'first_book':
-        return getPreload().contains('firstBook')
-            ? toMap(instance.firstBook)
-            : missing;
-      case 'tags':
-        return getPreload().contains('tags') ? toMap(instance.tags) : missing;
     }
     return missing;
   }

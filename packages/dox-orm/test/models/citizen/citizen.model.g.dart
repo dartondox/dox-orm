@@ -294,10 +294,6 @@ class CitizenGenerator extends Model<Citizen>
         return instance.createdAt?.toIso8601String();
       case 'updated_at':
         return instance.updatedAt?.toIso8601String();
-      case 'team_letters':
-        return getPreload().contains('teamLetters')
-            ? toMap(instance.teamLetters)
-            : missing;
     }
     return missing;
   }

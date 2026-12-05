@@ -285,18 +285,6 @@ class CountryGenerator extends Model<Country>
         return instance.createdAt?.toIso8601String();
       case 'updated_at':
         return instance.updatedAt?.toIso8601String();
-      case 'letters':
-        return getPreload().contains('letters')
-            ? toMap(instance.letters)
-            : missing;
-      case 'latest_letter':
-        return getPreload().contains('latestLetter')
-            ? toMap(instance.latestLetter)
-            : missing;
-      case 'letters_by_code':
-        return getPreload().contains('lettersByCode')
-            ? toMap(instance.lettersByCode)
-            : missing;
     }
     return missing;
   }

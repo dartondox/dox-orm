@@ -203,14 +203,6 @@ class OwnerGenerator extends Model<Owner>
         return instance.id;
       case 'name':
         return instance.name;
-      case 'pets':
-        return getPreload().contains('pets') ? toMap(instance.pets) : missing;
-      case 'first_pet':
-        return getPreload().contains('firstPet')
-            ? toMap(instance.firstPet)
-            : missing;
-      case 'clubs':
-        return getPreload().contains('clubs') ? toMap(instance.clubs) : missing;
     }
     return missing;
   }
@@ -387,8 +379,6 @@ class PetGenerator extends Model<Pet> implements JsonWritable, JsonReadable {
         return instance.name;
       case 'owner_id':
         return instance.ownerId;
-      case 'owner':
-        return getPreload().contains('owner') ? toMap(instance.owner) : missing;
     }
     return missing;
   }

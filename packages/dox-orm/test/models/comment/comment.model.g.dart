@@ -237,10 +237,6 @@ class CommentGenerator extends Model<Comment>
         return instance.createdAt?.toIso8601String();
       case 'updated_at':
         return instance.updatedAt?.toIso8601String();
-      case 'commentable':
-        return getPreload().contains('commentable')
-            ? toMap(instance.commentable)
-            : missing;
     }
     return missing;
   }

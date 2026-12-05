@@ -232,10 +232,6 @@ class BlogInfoGenerator extends Model<BlogInfo>
         return instance.createdAt?.toIso8601String();
       case 'updated_at':
         return instance.updatedAt?.toIso8601String();
-      case 'blog':
-        return getPreload().contains('blog') ? toMap(instance.blog) : missing;
-      case 'has_info':
-        return instance.hasInfo;
     }
     return missing;
   }

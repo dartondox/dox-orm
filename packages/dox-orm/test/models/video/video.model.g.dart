@@ -207,10 +207,6 @@ class VideoGenerator extends Model<Video>
         return instance.createdAt?.toIso8601String();
       case 'updated_at':
         return instance.updatedAt?.toIso8601String();
-      case 'comments':
-        return getPreload().contains('comments')
-            ? toMap(instance.comments)
-            : missing;
     }
     return missing;
   }

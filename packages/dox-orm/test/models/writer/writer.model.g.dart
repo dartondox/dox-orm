@@ -282,26 +282,6 @@ class WriterGenerator extends Model<Writer>
         return instance.name;
       case 'deleted_at':
         return instance.deletedAt?.toIso8601String();
-      case 'articles':
-        return getPreload().contains('articles')
-            ? toMap(instance.articles)
-            : missing;
-      case 'first_article':
-        return getPreload().contains('firstArticle')
-            ? toMap(instance.firstArticle)
-            : missing;
-      case 'published_articles':
-        return getPreload().contains('publishedArticles')
-            ? toMap(instance.publishedArticles)
-            : missing;
-      case 'topics':
-        return getPreload().contains('topics')
-            ? toMap(instance.topics)
-            : missing;
-      case 'remarked_articles':
-        return getPreload().contains('remarkedArticles')
-            ? toMap(instance.remarkedArticles)
-            : missing;
     }
     return missing;
   }
@@ -541,14 +521,6 @@ class ArticleGenerator extends Model<Article>
         return instance.writerId;
       case 'deleted_at':
         return instance.deletedAt?.toIso8601String();
-      case 'writer':
-        return getPreload().contains('writer')
-            ? toMap(instance.writer)
-            : missing;
-      case 'remarks':
-        return getPreload().contains('remarks')
-            ? toMap(instance.remarks)
-            : missing;
     }
     return missing;
   }
@@ -1089,14 +1061,6 @@ class SectionGenerator extends Model<Section>
         return instance.parentId;
       case 'deleted_at':
         return instance.deletedAt?.toIso8601String();
-      case 'parent':
-        return getPreload().contains('parent')
-            ? toMap(instance.parent)
-            : missing;
-      case 'children':
-        return getPreload().contains('children')
-            ? toMap(instance.children)
-            : missing;
     }
     return missing;
   }

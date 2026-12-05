@@ -234,14 +234,6 @@ class PhotoGenerator extends Model<Photo>
         return instance.createdAt?.toIso8601String();
       case 'updated_at':
         return instance.updatedAt?.toIso8601String();
-      case 'comments':
-        return getPreload().contains('comments')
-            ? toMap(instance.comments)
-            : missing;
-      case 'latest_comment':
-        return getPreload().contains('latestComment')
-            ? toMap(instance.latestComment)
-            : missing;
     }
     return missing;
   }
