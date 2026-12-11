@@ -391,7 +391,10 @@ class Model<T> extends QueryBuilder<T> {
   /// a saved model with no changes fires only saving and saved.
   Future<bool> save() async {
     if (!_eventsOn) {
+      bool isNew = !exists;
       await _save();
+      _notify(isNew ? ModelEvent.created : ModelEvent.updated);
+      _notify(ModelEvent.saved);
       return true;
     }
     bool isNew = !exists;
@@ -615,6 +618,8 @@ class Model<T> extends QueryBuilder<T> {
     if (events) {
       await _fire(ModelEvent.deleted);
       if (isSoftDeletes && count > 0) await _fireTrashed();
+    } else {
+      _notify(ModelEvent.deleted);
     }
     return count;
   }
@@ -672,6 +677,9 @@ class Model<T> extends QueryBuilder<T> {
     if (events) {
       await _fire(ModelEvent.deleted);
       await _fire(ModelEvent.forceDeleted);
+    } else {
+      _notify(ModelEvent.deleted);
+      _notify(ModelEvent.forceDeleted);
     }
     return count;
   }
@@ -767,6 +775,9 @@ class Model<T> extends QueryBuilder<T> {
     if (events && count > 0) {
       await _fire(ModelEvent.updated);
       await _fire(ModelEvent.saved);
+    } else if (flag && count > 0) {
+      _notify(ModelEvent.updated);
+      _notify(ModelEvent.saved);
     }
     return count;
   }
@@ -965,7 +976,11 @@ class Model<T> extends QueryBuilder<T> {
     Map<String, dynamic> values = _restoreValues();
     await _thisRecord().update(values);
     _setSoftDeleteFields(values);
-    if (events) await _fire(ModelEvent.restored);
+    if (events) {
+      await _fire(ModelEvent.restored);
+    } else {
+      _notify(ModelEvent.restored);
+    }
     return true;
   }
 
@@ -1021,6 +1036,9 @@ class Model<T> extends QueryBuilder<T> {
     if (events) {
       await _fire(ModelEvent.updated);
       await _fire(ModelEvent.saved);
+    } else {
+      _notify(ModelEvent.updated);
+      _notify(ModelEvent.saved);
     }
     return count;
   }
@@ -1132,9 +1150,7 @@ class Model<T> extends QueryBuilder<T> {
       _eventListeners.remove(listener);
 
   bool get _eventsOn =>
-      (hasModelHooks ||
-          _observers?[runtimeType] != null ||
-          _eventListeners.isNotEmpty) &&
+      (hasModelHooks || _observers?[runtimeType] != null) &&
       Zone.current[_quietKey] != true;
 
   Future<void> _fire(ModelEvent event) async {
@@ -1145,15 +1161,21 @@ class Model<T> extends QueryBuilder<T> {
         await observer.handle(event, this);
       }
     }
-    if (_eventListeners.isNotEmpty) {
-      for (ModelEventListener listener in List<ModelEventListener>.of(
-        _eventListeners,
-      )) {
-        try {
-          listener(event, this);
-        } catch (_) {
-          // a listener never fails the write
-        }
+    _notify(event);
+  }
+
+  /// tell the listeners of [listenEvents]. The fast paths with no hooks
+  /// and no observers call it too, so a listener never changes which
+  /// queries run.
+  void _notify(ModelEvent event) {
+    if (_eventListeners.isEmpty || Zone.current[_quietKey] == true) return;
+    for (ModelEventListener listener in List<ModelEventListener>.of(
+      _eventListeners,
+    )) {
+      try {
+        listener(event, this);
+      } catch (_) {
+        // a listener never fails the write
       }
     }
   }
@@ -1915,7 +1937,11 @@ class Model<T> extends QueryBuilder<T> {
     }
     if (!_eventsOn) {
       T row = await super.insert(model._newRowValues(model._createNullKeys));
-      if (row is Model) row._wasRecentlyCreated = true;
+      if (row is Model) {
+        row._wasRecentlyCreated = true;
+        row._notify(ModelEvent.created);
+        row._notify(ModelEvent.saved);
+      }
       return row;
     }
     if (!await model.save()) return model as T;

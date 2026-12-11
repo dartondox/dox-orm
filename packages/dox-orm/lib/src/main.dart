@@ -275,6 +275,17 @@ class SqlQueryBuilder {
     return _globalDrivers[connection] = connConfig.createDriver();
   }
 
+  static final List<Future<void> Function()> _beforeClose =
+      <Future<void> Function()>[];
+
+  /// Run [callback] at the start of each [close], while the connections
+  /// are still open, eg. so a tool can write the rows it still keeps. An
+  /// error in [callback] is dropped. A second add of the same callback
+  /// is skipped.
+  static void beforeClose(Future<void> Function() callback) {
+    if (!_beforeClose.contains(callback)) _beforeClose.add(callback);
+  }
+
   /// Close every open database connection of this isolate: the default
   /// connection and all named connections. Running queries finish first.
   /// It is safe to call it twice. Call `initialize` again to use the
@@ -283,6 +294,17 @@ class SqlQueryBuilder {
   /// await SqlQueryBuilder.close();
   /// ```
   static Future<void> close() async {
+    // ponytail: a callback list, so a tool can write its last rows before
+    // the pools close (eg. a provider that shuts down after the ORM one)
+    for (Future<void> Function() callback in List<Future<void> Function()>.of(
+      _beforeClose,
+    )) {
+      try {
+        await callback();
+      } catch (_) {
+        // the close goes on
+      }
+    }
     SqlQueryBuilder sql = SqlQueryBuilder();
     Set<DBDriver> drivers = <DBDriver>{
       ?sql._dbDriver,

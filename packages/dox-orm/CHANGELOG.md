@@ -1,6 +1,7 @@
 ## Unreleased
 
-- New: `Model.listenEvents(listener)` runs a function for each event of every model (`created`, `updated`, `deleted` and the others), after the hooks and observers of the model. With no listener, the cost is one check of an empty list.
+- New: `Model.listenEvents(listener)` runs a function for each event of every model (`created`, `updated`, `deleted` and the others), after the hooks and observers of the model. A listener never changes which queries run: with no hooks and no observers, `create()` still runs one `INSERT`. With no listener, the cost is one check of an empty list.
+- New: `SqlQueryBuilder.beforeClose(callback)` runs a function at the start of `SqlQueryBuilder.close()`, while the connections are still open.
 
 ## 3.2.6
 

@@ -38,6 +38,38 @@ void main() async {
     expect(seen.where((String s) => s.startsWith('saved')), hasLength(2));
   });
 
+  test('a listener does not change the queries of create', () async {
+    List<String> sql = <String>[];
+    void onQuery(QueryEvent e) => sql.add(e.sql);
+    Model.listenEvents(onEvent);
+    SqlQueryBuilder().listen(onQuery);
+    addTearDown(() => SqlQueryBuilder().removeListener(onQuery));
+    await User().create(<String, dynamic>{'name': 'one'});
+    expect(sql, hasLength(1), reason: '$sql');
+    expect(sql.single, startsWith('INSERT'));
+    expect(
+      seen,
+      <String>[
+        'created User ()',
+        'saved User ()',
+      ].map((String s) => startsWith(s.split(' (').first)).toList(),
+    );
+  });
+
+  test('beforeClose runs before the pools close', () async {
+    List<String> steps = <String>[];
+    Future<void> last() async {
+      await QueryBuilder.query('SELECT 1');
+      steps.add('ran');
+    }
+
+    SqlQueryBuilder.beforeClose(last);
+    SqlQueryBuilder.beforeClose(last);
+    await SqlQueryBuilder.close();
+    expect(steps, <String>['ran']);
+    await initQueryBuilder();
+  });
+
   test('a throwing listener does not fail the save', () async {
     void bad(ModelEvent e, Model<dynamic> m) => throw StateError('x');
     Model.listenEvents(bad);
