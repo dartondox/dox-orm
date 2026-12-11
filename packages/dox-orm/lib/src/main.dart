@@ -280,11 +280,19 @@ class SqlQueryBuilder {
 
   /// Run [callback] at the start of each [close], while the connections
   /// are still open, eg. so a tool can write the rows it still keeps. An
-  /// error in [callback] is dropped. A second add of the same callback
+  /// error in [callback] is dropped. [close] waits for it at most
+  /// [beforeCloseTimeout]. A second add of the same callback
   /// is skipped.
   static void beforeClose(Future<void> Function() callback) {
     if (!_beforeClose.contains(callback)) _beforeClose.add(callback);
   }
+
+  /// stop calling [callback] at [close]. False when it was not there.
+  static bool removeBeforeClose(Future<void> Function() callback) =>
+      _beforeClose.remove(callback);
+
+  /// how long [close] waits for one [beforeClose] callback
+  static Duration beforeCloseTimeout = const Duration(seconds: 10);
 
   /// Close every open database connection of this isolate: the default
   /// connection and all named connections. Running queries finish first.
@@ -300,7 +308,8 @@ class SqlQueryBuilder {
       _beforeClose,
     )) {
       try {
-        await callback();
+        // a callback that never ends must not keep the pools open
+        await callback().timeout(beforeCloseTimeout);
       } catch (_) {
         // the close goes on
       }

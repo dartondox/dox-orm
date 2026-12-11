@@ -391,9 +391,20 @@ class Model<T> extends QueryBuilder<T> {
   /// a saved model with no changes fires only saving and saved.
   Future<bool> save() async {
     if (!_eventsOn) {
+      if (_eventListeners.isEmpty) {
+        await _save();
+        return true;
+      }
+      // the same events as the hook path, for the listeners only
       bool isNew = !exists;
+      bool clean =
+          !isNew &&
+          SqlQueryBuilder().flags.skipCleanUpdateEvents &&
+          _changes().$1.isEmpty;
+      _notify(ModelEvent.saving);
+      if (!clean) _notify(isNew ? ModelEvent.creating : ModelEvent.updating);
       await _save();
-      _notify(isNew ? ModelEvent.created : ModelEvent.updated);
+      if (!clean) _notify(isNew ? ModelEvent.created : ModelEvent.updated);
       _notify(ModelEvent.saved);
       return true;
     }
@@ -606,6 +617,8 @@ class Model<T> extends QueryBuilder<T> {
       } on CancelModelEvent {
         return 0;
       }
+    } else {
+      _notify(ModelEvent.deleting);
     }
     int count;
     if (isSoftDeletes) {
@@ -672,6 +685,9 @@ class Model<T> extends QueryBuilder<T> {
       } on CancelModelEvent {
         return 0;
       }
+    } else {
+      _notify(ModelEvent.forceDeleting);
+      _notify(ModelEvent.deleting);
     }
     int count = await _thisRecord().forceDelete();
     if (events) {
@@ -764,6 +780,10 @@ class Model<T> extends QueryBuilder<T> {
       } on CancelModelEvent {
         return 0;
       }
+    }
+    if (!events && flag) {
+      _notify(ModelEvent.saving);
+      _notify(ModelEvent.updating);
     }
     String? updatedAtColumn = timestampsColumn['updated_at'];
     if (flag &&
@@ -972,6 +992,8 @@ class Model<T> extends QueryBuilder<T> {
       } on CancelModelEvent {
         return false;
       }
+    } else {
+      _notify(ModelEvent.restoring);
     }
     Map<String, dynamic> values = _restoreValues();
     await _thisRecord().update(values);
@@ -1026,6 +1048,9 @@ class Model<T> extends QueryBuilder<T> {
       } on CancelModelEvent {
         return 0;
       }
+    } else {
+      _notify(ModelEvent.saving);
+      _notify(ModelEvent.updating);
     }
     Map<String, dynamic> values = <String, dynamic>{column: now()};
     int count = await _thisRecord().update(values);
@@ -1135,7 +1160,10 @@ class Model<T> extends QueryBuilder<T> {
       <ModelEventListener>[];
 
   /// Run [listener] for each event of every model (after the hooks and
-  /// observers of the model), eg. for a debug tool. It runs in the zone
+  /// observers of the model), eg. for a debug tool. A model with no hooks
+  /// and no observers sends the same events to the listeners, but a
+  /// listener can not cancel a write. Listeners get no `trashed` event:
+  /// it is not a [ModelEvent]; a soft delete sends `deleted`. It runs in the zone
   /// of the caller and is not called inside [withoutEvents]. An error in
   /// [listener] is dropped. With no listener, the cost is one check of an
   /// empty list.
@@ -1936,6 +1964,8 @@ class Model<T> extends QueryBuilder<T> {
       };
     }
     if (!_eventsOn) {
+      model._notify(ModelEvent.saving);
+      model._notify(ModelEvent.creating);
       T row = await super.insert(model._newRowValues(model._createNullKeys));
       if (row is Model) {
         row._wasRecentlyCreated = true;

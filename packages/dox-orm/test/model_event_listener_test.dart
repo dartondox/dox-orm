@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:dox_orm/dox_orm.dart';
 import 'package:test/test.dart';
 
 import 'connection.dart';
 import 'models/user/user.model.dart';
+
+class _Nothing extends ModelObserver<User> {}
 
 void main() async {
   await initQueryBuilder();
@@ -47,13 +51,62 @@ void main() async {
     await User().create(<String, dynamic>{'name': 'one'});
     expect(sql, hasLength(1), reason: '$sql');
     expect(sql.single, startsWith('INSERT'));
-    expect(
-      seen,
-      <String>[
-        'created User ()',
-        'saved User ()',
-      ].map((String s) => startsWith(s.split(' (').first)).toList(),
-    );
+    expect(seen.map((String s) => s.split(' ').first), <String>[
+      'saving',
+      'creating',
+      'created',
+      'saved',
+    ]);
+  });
+
+  test('the fast path sends the same events as the hook path', () async {
+    Future<List<String>> run() async {
+      seen.clear();
+      User user = User()..name = 'a';
+      await user.save();
+      await user.save(); // clean
+      user.name = 'b';
+      await user.save();
+      await user.delete();
+      return seen.map((String s) => s.split(' ').first).toList();
+    }
+
+    Model.listenEvents(onEvent);
+    SqlQueryBuilder().flags = const OrmFlags(skipCleanUpdateEvents: true);
+    addTearDown(() => SqlQueryBuilder().flags = const OrmFlags());
+    List<String> fast = await run();
+    Model.observe<User>(_Nothing());
+    addTearDown(Model.forgetObservers);
+    List<String> hooked = await run();
+    expect(fast, hooked);
+    expect(fast, <String>[
+      'saving',
+      'creating',
+      'created',
+      'saved',
+      'saving',
+      'saved',
+      'saving',
+      'updating',
+      'updated',
+      'saved',
+      'deleting',
+      'deleted',
+    ]);
+  });
+
+  test('a beforeClose that never ends does not block close', () async {
+    Future<void> never() => Completer<void>().future;
+    SqlQueryBuilder.beforeClose(never);
+    Duration old = SqlQueryBuilder.beforeCloseTimeout;
+    SqlQueryBuilder.beforeCloseTimeout = const Duration(milliseconds: 50);
+    addTearDown(() {
+      SqlQueryBuilder.beforeCloseTimeout = old;
+      SqlQueryBuilder.removeBeforeClose(never);
+    });
+    await SqlQueryBuilder.close().timeout(const Duration(seconds: 5));
+    expect(SqlQueryBuilder.removeBeforeClose(never), isTrue);
+    await initQueryBuilder();
   });
 
   test('beforeClose runs before the pools close', () async {
