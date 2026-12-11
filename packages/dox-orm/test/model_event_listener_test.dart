@@ -45,12 +45,17 @@ void main() async {
   test('a listener does not change the queries of create', () async {
     List<String> sql = <String>[];
     void onQuery(QueryEvent e) => sql.add(e.sql);
-    Model.listenEvents(onEvent);
     SqlQueryBuilder().listen(onQuery);
     addTearDown(() => SqlQueryBuilder().removeListener(onQuery));
+    // the queries with no listener: one INSERT with RETURNING on
+    // Postgres and SQLite, INSERT then SELECT on MySQL
     await User().create(<String, dynamic>{'name': 'one'});
-    expect(sql, hasLength(1), reason: '$sql');
-    expect(sql.single, startsWith('INSERT'));
+    List<String> without = List<String>.of(sql);
+    sql.clear();
+    Model.listenEvents(onEvent);
+    await User().create(<String, dynamic>{'name': 'two'});
+    expect(sql, without);
+    expect(sql.first, startsWith('INSERT'));
     expect(seen.map((String s) => s.split(' ').first), <String>[
       'saving',
       'creating',
