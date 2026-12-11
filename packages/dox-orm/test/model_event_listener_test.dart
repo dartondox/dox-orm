@@ -95,6 +95,20 @@ void main() async {
     ]);
   });
 
+  test('visibleOnly keeps the keys that toJson() shows', () async {
+    User user = User()..name = 'a';
+    Map<String, dynamic> data = <String, dynamic>{
+      'name': 'b',
+      'secret': 's',
+      'id': 1,
+    };
+    user.hidden = <String>['secret'];
+    expect(user.visibleOnly(data).keys, <String>['name', 'id']);
+    user.makeHidden(<String>['id']);
+    expect(user.visibleOnly(data).keys, <String>['name']);
+    expect(data, hasLength(3));
+  });
+
   test('a beforeClose that never ends does not block close', () async {
     Future<void> never() => Completer<void>().future;
     SqlQueryBuilder.beforeClose(never);

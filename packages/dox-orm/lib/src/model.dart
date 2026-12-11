@@ -152,6 +152,16 @@ class Model<T> extends QueryBuilder<T> {
     return this;
   }
 
+  /// A copy of [data] (eg. [getChanges]) with only the keys that
+  /// toJson() would show: the rules of [hidden], [visibleFields],
+  /// [makeHidden] and [makeVisible]. It reads no relation. For a tool
+  /// that shows the changes of a model, like toJson() would.
+  Map<String, dynamic> visibleOnly(Map<String, dynamic> data) {
+    Map<String, dynamic> copy = Map<String, dynamic>.of(data);
+    _removeHidden(copy);
+    return copy;
+  }
+
   /// removes the fields of [hidden], [visibleFields], [makeHidden] and
   /// [makeVisible] from [data]
   void _removeHidden(Map<String, dynamic> data) {

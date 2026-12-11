@@ -1,5 +1,6 @@
 ## Unreleased
 
+- New: `model.visibleOnly(data)` gives a copy of a map (eg. `getChanges()`) with only the keys that `toJson()` would show (`hidden`, `visibleFields`, `makeHidden`, `makeVisible`). It reads no relation.
 - New: `Model.listenEvents(listener)` runs a function for each event of every model (`created`, `updated`, `deleted` and the others), after the hooks and observers of the model. A listener never changes which queries run: with no hooks and no observers, `create()` still runs one `INSERT`. With no listener, the cost is one check of an empty list.
 - New: `SqlQueryBuilder.beforeClose(callback)` runs a function at the start of `SqlQueryBuilder.close()`, while the connections are still open. `close()` waits for it at most `beforeCloseTimeout` (10 seconds). `removeBeforeClose(callback)` removes it.
 - A model with no hooks and no observers sends the same events to the listeners as a model with them (`saving`, `creating`, `created`, `saved` and the others). A listener can not cancel a write. Listeners get no `trashed` event: a soft delete sends `deleted`.
