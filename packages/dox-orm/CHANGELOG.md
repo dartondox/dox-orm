@@ -1,3 +1,7 @@
+## Unreleased
+
+- New: `Model.listenEvents(listener)` runs a function for each event of every model (`created`, `updated`, `deleted` and the others), after the hooks and observers of the model. With no listener, the cost is one check of an empty list.
+
 ## 3.2.6
 
 - Faster models on MySQL, MariaDB and Postgres. The ORM now reads the rows for its models with `queryRows()` and `streamRows()` of the drivers. On a test with MySQL 8.4 on 1 core (20 rows for each request), the server does approximately 39% to 40% more requests for each second.

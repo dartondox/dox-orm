@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'model.dart';
+
 /// The events a model fires on save(), delete(), restore() and forceDelete().
 enum ModelEvent {
   saving,
@@ -15,6 +17,13 @@ enum ModelEvent {
   forceDeleting,
   forceDeleted,
 }
+
+/// a function that gets each event of every model, see
+/// `Model.listenEvents`
+typedef ModelEventListener = void Function(
+  ModelEvent event,
+  Model<dynamic> model,
+);
 
 /// Throw this in a "before" hook (saving, creating, updating, deleting,
 /// restoring, forceDeleting) to stop the operation.

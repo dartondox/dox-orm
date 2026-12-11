@@ -1113,16 +1113,48 @@ class Model<T> extends QueryBuilder<T> {
     );
   }
 
+  static final List<ModelEventListener> _eventListeners =
+      <ModelEventListener>[];
+
+  /// Run [listener] for each event of every model (after the hooks and
+  /// observers of the model), eg. for a debug tool. It runs in the zone
+  /// of the caller and is not called inside [withoutEvents]. An error in
+  /// [listener] is dropped. With no listener, the cost is one check of an
+  /// empty list.
+  /// ```
+  /// Model.listenEvents((ModelEvent e, Model<dynamic> m) => print(e));
+  /// ```
+  static void listenEvents(ModelEventListener listener) =>
+      _eventListeners.add(listener);
+
+  /// stop calling [listener]. False when it was not listening.
+  static bool removeEventListener(ModelEventListener listener) =>
+      _eventListeners.remove(listener);
+
   bool get _eventsOn =>
-      (hasModelHooks || _observers?[runtimeType] != null) &&
+      (hasModelHooks ||
+          _observers?[runtimeType] != null ||
+          _eventListeners.isNotEmpty) &&
       Zone.current[_quietKey] != true;
 
   Future<void> _fire(ModelEvent event) async {
     if (hasModelHooks) await _hook(event);
     List<ModelObserver<dynamic>>? list = _observers?[runtimeType];
-    if (list == null) return;
-    for (ModelObserver<dynamic> observer in list) {
-      await observer.handle(event, this);
+    if (list != null) {
+      for (ModelObserver<dynamic> observer in list) {
+        await observer.handle(event, this);
+      }
+    }
+    if (_eventListeners.isNotEmpty) {
+      for (ModelEventListener listener in List<ModelEventListener>.of(
+        _eventListeners,
+      )) {
+        try {
+          listener(event, this);
+        } catch (_) {
+          // a listener never fails the write
+        }
+      }
     }
   }
 
