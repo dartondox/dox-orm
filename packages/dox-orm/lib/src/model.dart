@@ -152,6 +152,16 @@ class Model<T> extends QueryBuilder<T> {
     return this;
   }
 
+  /// A copy of [data] (eg. [getChanges]) with only the keys that
+  /// toJson() would show: the rules of [hidden], [visibleFields],
+  /// [makeHidden] and [makeVisible]. It reads no relation. For a tool
+  /// that shows the changes of a model, like toJson() would.
+  Map<String, dynamic> visibleOnly(Map<String, dynamic> data) {
+    Map<String, dynamic> copy = Map<String, dynamic>.of(data);
+    _removeHidden(copy);
+    return copy;
+  }
+
   /// removes the fields of [hidden], [visibleFields], [makeHidden] and
   /// [makeVisible] from [data]
   void _removeHidden(Map<String, dynamic> data) {
@@ -391,7 +401,21 @@ class Model<T> extends QueryBuilder<T> {
   /// a saved model with no changes fires only saving and saved.
   Future<bool> save() async {
     if (!_eventsOn) {
+      if (_eventListeners.isEmpty) {
+        await _save();
+        return true;
+      }
+      // the same events as the hook path, for the listeners only
+      bool isNew = !exists;
+      bool clean =
+          !isNew &&
+          SqlQueryBuilder().flags.skipCleanUpdateEvents &&
+          _changes().$1.isEmpty;
+      _notify(ModelEvent.saving);
+      if (!clean) _notify(isNew ? ModelEvent.creating : ModelEvent.updating);
       await _save();
+      if (!clean) _notify(isNew ? ModelEvent.created : ModelEvent.updated);
+      _notify(ModelEvent.saved);
       return true;
     }
     bool isNew = !exists;
@@ -603,6 +627,8 @@ class Model<T> extends QueryBuilder<T> {
       } on CancelModelEvent {
         return 0;
       }
+    } else {
+      _notify(ModelEvent.deleting);
     }
     int count;
     if (isSoftDeletes) {
@@ -615,6 +641,8 @@ class Model<T> extends QueryBuilder<T> {
     if (events) {
       await _fire(ModelEvent.deleted);
       if (isSoftDeletes && count > 0) await _fireTrashed();
+    } else {
+      _notify(ModelEvent.deleted);
     }
     return count;
   }
@@ -667,11 +695,17 @@ class Model<T> extends QueryBuilder<T> {
       } on CancelModelEvent {
         return 0;
       }
+    } else {
+      _notify(ModelEvent.forceDeleting);
+      _notify(ModelEvent.deleting);
     }
     int count = await _thisRecord().forceDelete();
     if (events) {
       await _fire(ModelEvent.deleted);
       await _fire(ModelEvent.forceDeleted);
+    } else {
+      _notify(ModelEvent.deleted);
+      _notify(ModelEvent.forceDeleted);
     }
     return count;
   }
@@ -757,6 +791,10 @@ class Model<T> extends QueryBuilder<T> {
         return 0;
       }
     }
+    if (!events && flag) {
+      _notify(ModelEvent.saving);
+      _notify(ModelEvent.updating);
+    }
     String? updatedAtColumn = timestampsColumn['updated_at'];
     if (flag &&
         updatedAtColumn != null &&
@@ -767,6 +805,9 @@ class Model<T> extends QueryBuilder<T> {
     if (events && count > 0) {
       await _fire(ModelEvent.updated);
       await _fire(ModelEvent.saved);
+    } else if (flag && count > 0) {
+      _notify(ModelEvent.updated);
+      _notify(ModelEvent.saved);
     }
     return count;
   }
@@ -961,11 +1002,17 @@ class Model<T> extends QueryBuilder<T> {
       } on CancelModelEvent {
         return false;
       }
+    } else {
+      _notify(ModelEvent.restoring);
     }
     Map<String, dynamic> values = _restoreValues();
     await _thisRecord().update(values);
     _setSoftDeleteFields(values);
-    if (events) await _fire(ModelEvent.restored);
+    if (events) {
+      await _fire(ModelEvent.restored);
+    } else {
+      _notify(ModelEvent.restored);
+    }
     return true;
   }
 
@@ -1011,6 +1058,9 @@ class Model<T> extends QueryBuilder<T> {
       } on CancelModelEvent {
         return 0;
       }
+    } else {
+      _notify(ModelEvent.saving);
+      _notify(ModelEvent.updating);
     }
     Map<String, dynamic> values = <String, dynamic>{column: now()};
     int count = await _thisRecord().update(values);
@@ -1021,6 +1071,9 @@ class Model<T> extends QueryBuilder<T> {
     if (events) {
       await _fire(ModelEvent.updated);
       await _fire(ModelEvent.saved);
+    } else {
+      _notify(ModelEvent.updated);
+      _notify(ModelEvent.saved);
     }
     return count;
   }
@@ -1113,6 +1166,27 @@ class Model<T> extends QueryBuilder<T> {
     );
   }
 
+  static final List<ModelEventListener> _eventListeners =
+      <ModelEventListener>[];
+
+  /// Run [listener] for each event of every model (after the hooks and
+  /// observers of the model), eg. for a debug tool. A model with no hooks
+  /// and no observers sends the same events to the listeners, but a
+  /// listener can not cancel a write. Listeners get no `trashed` event:
+  /// it is not a [ModelEvent]; a soft delete sends `deleted`. It runs in the zone
+  /// of the caller and is not called inside [withoutEvents]. An error in
+  /// [listener] is dropped. With no listener, the cost is one check of an
+  /// empty list.
+  /// ```
+  /// Model.listenEvents((ModelEvent e, Model<dynamic> m) => print(e));
+  /// ```
+  static void listenEvents(ModelEventListener listener) =>
+      _eventListeners.add(listener);
+
+  /// stop calling [listener]. False when it was not listening.
+  static bool removeEventListener(ModelEventListener listener) =>
+      _eventListeners.remove(listener);
+
   bool get _eventsOn =>
       (hasModelHooks || _observers?[runtimeType] != null) &&
       Zone.current[_quietKey] != true;
@@ -1120,9 +1194,27 @@ class Model<T> extends QueryBuilder<T> {
   Future<void> _fire(ModelEvent event) async {
     if (hasModelHooks) await _hook(event);
     List<ModelObserver<dynamic>>? list = _observers?[runtimeType];
-    if (list == null) return;
-    for (ModelObserver<dynamic> observer in list) {
-      await observer.handle(event, this);
+    if (list != null) {
+      for (ModelObserver<dynamic> observer in list) {
+        await observer.handle(event, this);
+      }
+    }
+    _notify(event);
+  }
+
+  /// tell the listeners of [listenEvents]. The fast paths with no hooks
+  /// and no observers call it too, so a listener never changes which
+  /// queries run.
+  void _notify(ModelEvent event) {
+    if (_eventListeners.isEmpty || Zone.current[_quietKey] == true) return;
+    for (ModelEventListener listener in List<ModelEventListener>.of(
+      _eventListeners,
+    )) {
+      try {
+        listener(event, this);
+      } catch (_) {
+        // a listener never fails the write
+      }
     }
   }
 
@@ -1882,8 +1974,14 @@ class Model<T> extends QueryBuilder<T> {
       };
     }
     if (!_eventsOn) {
+      model._notify(ModelEvent.saving);
+      model._notify(ModelEvent.creating);
       T row = await super.insert(model._newRowValues(model._createNullKeys));
-      if (row is Model) row._wasRecentlyCreated = true;
+      if (row is Model) {
+        row._wasRecentlyCreated = true;
+        row._notify(ModelEvent.created);
+        row._notify(ModelEvent.saved);
+      }
       return row;
     }
     if (!await model.save()) return model as T;
