@@ -1,4 +1,4 @@
-## Unreleased
+## 3.2.7
 
 - New: `model.visibleOnly(data)` gives a copy of a map (eg. `getChanges()`) with only the keys that `toJson()` would show (`hidden`, `visibleFields`, `makeHidden`, `makeVisible`). It reads no relation.
 - New: `Model.listenEvents(listener)` runs a function for each event of every model (`created`, `updated`, `deleted` and the others), after the hooks and observers of the model. A listener never changes which queries run: with no hooks and no observers, `create()` still runs one `INSERT`. With no listener, the cost is one check of an empty list.

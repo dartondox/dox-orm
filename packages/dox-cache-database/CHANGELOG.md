@@ -1,3 +1,7 @@
+## 3.2.7
+
+- No changes. The version goes up with dox_orm 3.2.7.
+
 ## 3.2.6
 
 - No changes. The version goes up with dox_orm 3.2.6.
