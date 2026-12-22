@@ -2,6 +2,7 @@ import 'main.dart';
 import 'query_builder.dart';
 import 'shared_mixin.dart';
 import 'types/orm_flags.dart';
+import 'types/vector_distance.dart';
 
 /// removes the selectRaw() values of [qb] from its values. count() and
 /// the other queries that do not use the select part call it, so
@@ -142,6 +143,35 @@ mixin Select<T> implements SharedMixin<T> {
     }
     dropSelectValues(queryBuilder);
     _selectValues = null;
+    _selectSet = true;
+    return queryBuilder;
+  }
+
+  /// add the distance of the pgvector [column] to [vector] to the selected
+  /// columns, named [as]. Postgres only. Call it after select(), which
+  /// replaces the columns. A model has the value in `originalMap`.
+  ///
+  /// ```
+  /// List<Doc> docs = await Doc()
+  ///     .selectVectorDistance('embedding', query)
+  ///     .orderByVectorDistance('embedding', query)
+  ///     .limit(5)
+  ///     .get();
+  /// double distance = docs.first.originalMap['distance'];
+  /// ```
+  QueryBuilder<T> selectVectorDistance(
+    String column,
+    List<double> vector, {
+    String as = 'distance',
+    VectorDistance distance = VectorDistance.cosine,
+  }) {
+    var (String sql, String key, String value) = helper.vectorDistance(
+      column,
+      vector,
+      distance,
+    );
+    _select = '$_select,$sql AS ${helper.wrap(as)}';
+    (_selectValues ??= <String, dynamic>{})[key] = value;
     _selectSet = true;
     return queryBuilder;
   }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dox_orm/dox_orm.dart';
 
@@ -6,6 +7,7 @@ import '../drivers/db_driver.dart' show SqlParam, findSqlParams;
 import '../drivers/model_rows.dart';
 import '../get.dart' show selectSql;
 import '../limit.dart';
+import '../order_by.dart' show dropOrderValues;
 import '../relationships/keys.dart';
 import '../select.dart' show dropSelectValues;
 import 'cast_reads.dart';
@@ -81,6 +83,25 @@ class QueryBuilderHelper<T> {
     return out.toString();
   }
 
+  /// the sql of the [distance] of [column] to [vector], with the name and
+  /// the value of its param. the param has no cast: Postgres takes the
+  /// type of the column.
+  (String, String, String) vectorDistance(
+    String column,
+    List<double> vector,
+    VectorDistance distance,
+  ) {
+    if (queryBuilder.dbDriver.getName() != Driver.postgres) {
+      throw UnsupportedError('vector queries need Postgres with pgvector');
+    }
+    String key = parseColumnKey(column);
+    return (
+      '${wrap(column)} ${distance.operator} $key',
+      key.substring(1),
+      jsonEncode(vector),
+    );
+  }
+
   /// quote a table or column name for the current driver
   String wrap(String value) => queryBuilder.dbDriver.wrap(value);
 
@@ -126,6 +147,7 @@ class QueryBuilderHelper<T> {
         ..remove(Limit.limitKey)
         ..remove(Limit.offsetKey);
       dropSelectValues(queryBuilder);
+      dropOrderValues(queryBuilder);
     }
     return query;
   }

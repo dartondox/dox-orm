@@ -74,6 +74,15 @@ class Schema {
     return build(blueprint);
   }
 
+  /// turn on pgvector in this database (`CREATE EXTENSION IF NOT EXISTS`),
+  /// before the first `table.vector()`. The server must have pgvector
+  /// installed, and the user must be allowed to create the extension.
+  /// Postgres only, the others throw an [UnsupportedError].
+  Future<void> ensureVectorExtension() {
+    if (grammar is! PostgresGrammar) throw grammar.noVectors();
+    return _execute('CREATE EXTENSION IF NOT EXISTS vector');
+  }
+
   Future<void> drop(String table) => build(Table(table)..drop());
 
   Future<void> dropIfExists(String table) {

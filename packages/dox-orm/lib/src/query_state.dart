@@ -66,6 +66,7 @@ class QueryState<T> {
   List<String>? orderBy;
   List<(String, bool)>? orderColumns;
   bool rawOrder = false;
+  Map<String, dynamic>? orderValues;
 
   // group_by.dart
   String groupBy = '';

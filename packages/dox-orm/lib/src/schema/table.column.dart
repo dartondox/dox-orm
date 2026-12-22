@@ -31,6 +31,7 @@ enum ColumnType {
   binary,
   enumeration,
   year,
+  vector,
 }
 
 const Set<ColumnType> _textTypes = <ColumnType>{
@@ -55,6 +56,9 @@ class ColumnDefinition {
   /// total digits and digits after the point of `decimal`
   final int? precision;
   final int? scale;
+
+  /// number of items of `vector`
+  final int? dimensions;
 
   /// allowed values of `enumeration`
   final List<String> allowed;
@@ -86,6 +90,7 @@ class ColumnDefinition {
     this.length,
     this.precision,
     this.scale,
+    this.dimensions,
     this.allowed = const <String>[],
   });
 

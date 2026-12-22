@@ -7,10 +7,11 @@ set -euo pipefail
 
 for s in "$@"; do
   case $s in
+    # Postgres 16 with pgvector, for the vector tests
     postgres)
       docker run -d --name postgres -p 5432:5432 \
         -e POSTGRES_DB=postgres -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres \
-        --health-cmd pg_isready --health-interval 2s postgres:16 ;;
+        --health-cmd pg_isready --health-interval 2s pgvector/pgvector:pg16 ;;
     mariadb)
       docker run -d --name mariadb -p 3306:3306 \
         -e MYSQL_USER=dox -e MYSQL_PASSWORD=password -e MYSQL_DATABASE=dox-framework -e MYSQL_ROOT_PASSWORD=password \

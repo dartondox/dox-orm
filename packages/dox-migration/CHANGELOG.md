@@ -1,3 +1,7 @@
+## Unreleased
+
+- New: `schema.ensureVectorExtension()`, `table.vector()` and `table.vectorIndex()` for pgvector on Postgres (see dox_orm).
+
 ## 3.2.7
 
 - No changes. The version goes up with dox_orm 3.2.7.

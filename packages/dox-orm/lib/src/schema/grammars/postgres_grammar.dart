@@ -59,6 +59,8 @@ class PostgresGrammar extends SchemaGrammar {
         return 'BYTEA';
       case ColumnType.enumeration:
         return 'VARCHAR(255)';
+      case ColumnType.vector:
+        return 'vector(${column.dimensions})';
     }
   }
 
@@ -70,6 +72,13 @@ class PostgresGrammar extends SchemaGrammar {
     if (column.autoIncrement || column.isPrimary) sql.write(' PRIMARY KEY');
     sql.write(enumCheck(column));
     return sql.toString();
+  }
+
+  @override
+  String compileVectorIndex(Table table, TableCommand command) {
+    return 'CREATE INDEX ${wrap(command.name!)} ON ${wrap(table.name)} '
+        'USING hnsw (${wrap(command.columns.first)} '
+        '${command.distance!.indexOps})';
   }
 
   /// one ALTER TABLE: type, null, default and the enum check.
