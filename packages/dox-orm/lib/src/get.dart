@@ -194,7 +194,7 @@ mixin Get<T> implements SharedMixin<T> {
     /// adds LIMIT and OFFSET to them
     String countSql = countQuery(qb);
     Map<String, dynamic> countValues = Map<String, dynamic>.of(
-      substitutionValues,
+      helper.valuesOf(countSql),
     );
     Future<int> total = Future<int>.sync(
       () => helper.runQuery(countSql, countValues).then(countTotal),
@@ -735,6 +735,16 @@ mixin Get<T> implements SharedMixin<T> {
   Stream<List<T>> _pagesByOffset(int size, {bool keepLimit = false}) async* {
     _checkChunkSize(size);
     QueryBuilder<T> qb = queryBuilder;
+
+    /// a vector index gives only the nearest rows, so a short page is not
+    /// the end: rows would be skipped with no error
+    if (hasVectorOrder(qb)) {
+      throw StateError(
+        'chunk() and lazy() can not be used with orderByVectorDistance(). '
+        'Use limit() and get() for the nearest rows, or remove the order '
+        'to read all rows.',
+      );
+    }
     var (int? limit, int? offset) = keepLimit
         ? limitAndOffset(qb)
         : (null, null);
@@ -963,7 +973,7 @@ mixin Get<T> implements SharedMixin<T> {
       );
     }
     String sql = _buildQuery();
-    Map<String, dynamic> values = substitutionValues;
+    Map<String, dynamic> values = helper.valuesOf(sql);
     if (shouldDebug) logger.log(sql, values, connection);
     Stream<List<Map<String, dynamic>>> chunks = DBDriver.withCancelToken(
       qb.cancelToken,
@@ -1154,6 +1164,9 @@ mixin Get<T> implements SharedMixin<T> {
     if (queryBuilder.hasUnion) {
       throw StateError('all() can not be used on a union() query. Use get().');
     }
+
+    /// all() has no order and no limit
+    helper.dropOrderAndLimitValues();
 
     /// the where part adds soft deletes and global scopes
     String query =

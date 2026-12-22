@@ -159,12 +159,14 @@ mixin WithCount<T> implements SharedMixin<T> {
       throw StateError('withCount() needs a model query, like User().');
     }
     String sql = '';
+    Set<String> names = $state.aggregateValues ??= <String>{};
     for (int i = 0; i < list.length; i++) {
       _Aggregate a = list[i];
+      String prefix = 'dox_agg${i}_';
       QueryBuilder<dynamic> q = _relationQuery(
         owner,
         a.relation,
-        'dox_agg${i}_',
+        prefix,
         aggregate: true,
       );
       int whereFrom = q.whereCount;
@@ -178,7 +180,27 @@ mixin WithCount<T> implements SharedMixin<T> {
       String from =
           'FROM ${fromTable(q)}'
           '${q.helper.getCommonQuery(isCountQuery: true)}';
-      substitutionValues.addAll(q.substitutionValues);
+
+      /// a raw name of the callback gets its own prefix, so it can not
+      /// clash with a name of the query or of another aggregate
+      Map<String, dynamic> all = substitutionValues;
+      Map<String, dynamic> values = q.substitutionValues;
+      from = helper.renameParams(from, values, (String name) {
+        String key = name.startsWith(prefix) ? name : 'dox_aggraw${i}_$name';
+        all[key] = values[name];
+        names.add(key);
+        return key;
+      });
+
+      /// the raw name stays too, because another part of the query can use
+      /// it with no value of its own. a value of the query itself wins.
+      for (MapEntry<String, dynamic> e in values.entries) {
+        if (e.key.startsWith(prefix)) continue;
+        if (!all.containsKey(e.key) || names.contains(e.key)) {
+          all[e.key] = e.value;
+          names.add(e.key);
+        }
+      }
       String value = a.function == 'exists'
           ? 'EXISTS (SELECT 1 $from)'
           : '(SELECT ${a.function.toUpperCase()}($column) $from)';
@@ -359,7 +381,9 @@ mixin WithCount<T> implements SharedMixin<T> {
     String from =
         'FROM ${fromTable(q)}'
         '${q.helper.getCommonQuery(isCountQuery: true)}';
-    Map<String, dynamic> params = q.substitutionValues;
+    Map<String, dynamic> params = Map<String, dynamic>.of(
+      q.helper.valuesOf(from),
+    );
     String sql;
     if (exists || notExists) {
       sql = '${notExists ? 'NOT ' : ''}EXISTS (SELECT 1 $from)';

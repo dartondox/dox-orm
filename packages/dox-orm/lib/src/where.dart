@@ -4,6 +4,7 @@ import 'drivers/db_driver.dart';
 import 'query_builder.dart';
 import 'query_state.dart';
 import 'shared_mixin.dart';
+import 'types/vector_distance.dart';
 
 /// the default of the optional where() args. It tells a missing arg
 /// from a null value, so `where('a', '!=', null)` is the 3 args form.
@@ -772,6 +773,34 @@ mixin Where<T> implements SharedMixin<T> {
     return _rawQuery('OR', rawQuery, params);
   }
 
+  /// only rows where the distance of the pgvector [column] to [vector] is
+  /// at most [max]. Postgres only. A row with a null vector never matches.
+  ///
+  /// ```
+  /// List<Doc> similar = await Doc()
+  ///     .whereVectorDistance('embedding', query, max: 0.4)
+  ///     .orderByVectorDistance('embedding', query)
+  ///     .limit(5)
+  ///     .get();
+  /// ```
+  QueryBuilder<T> whereVectorDistance(
+    String column,
+    List<double> vector, {
+    required double max,
+    VectorDistance distance = VectorDistance.cosine,
+  }) {
+    var (String sql, String key, String value) = helper.vectorDistance(
+      column,
+      vector,
+      distance,
+    );
+    String maxKey = helper.parseColumnKey('${column}_max');
+    return _rawQuery('AND', '$sql <= $maxKey', <String, dynamic>{
+      key: value,
+      maxKey.substring(1): max,
+    });
+  }
+
   QueryBuilder<T> _whereIn(
     String type,
     String column,
@@ -968,7 +997,7 @@ mixin Where<T> implements SharedMixin<T> {
     String sql =
         'SELECT 1 FROM ${q.helper.wrap(q.tableName)}'
         '${q.helper.getCommonQuery(isCountQuery: true)}';
-    substitutionValues.addAll(q.substitutionValues);
+    q.helper.valuesOf(sql).forEach(addSubstitutionValues);
     return _rawQuery(type, "${not ? 'NOT EXISTS' : 'EXISTS'} ($sql)");
   }
 

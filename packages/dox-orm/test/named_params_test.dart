@@ -1,5 +1,6 @@
 import 'package:dox_orm/dox_orm.dart';
-import 'package:dox_orm/src/drivers/db_driver.dart' show debugQuestionSqlCached;
+import 'package:dox_orm/src/drivers/db_driver.dart'
+    show SqlParam, debugQuestionSqlCached, findSqlParams;
 import 'package:dox_orm/src/drivers/sqlite_driver.dart' show SqliteSchema;
 import 'package:test/test.dart';
 
@@ -105,5 +106,19 @@ void main() {
       expect(schema.debugCached(long), isFalse);
       expect(schema.debugCached(short), isTrue);
     });
+  });
+
+  test('postgres strings: the rules of the postgres driver', () {
+    List<String> names(String sql) =>
+        findSqlParams(sql, postgres: true).map((SqlParam p) => p.name).toList();
+    expect(names(r"E'it\'s @no' || @x"), <String>['x']);
+    expect(names(r"e'a\\' || @x"), <String>['x']);
+    expect(names(r"'a\' || @x"), <String>['x']);
+    expect(names(r"name'a\' || @x"), <String>['x']);
+    expect(names(r"$$it's @no$$ || @x"), <String>['x']);
+    expect(names(r"$t$ $$ ' @no $t$ || @x"), <String>['x']);
+    expect(names(r"$1 + @x"), <String>['x']);
+    expect(names(r"$$ @no"), isEmpty);
+    expect(names(r"a ` @x"), <String>['x']);
   });
 }

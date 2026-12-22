@@ -216,6 +216,34 @@ await for (Post post in Post().orderBy('id').cursor(chunkSize: 500)) {
 In a transaction on Postgres or MySQL, `cursor()` can not `preload()` relations and other queries
 of that transaction wait until it ends: use `lazy()` there.
 
+### Vector search (Postgres with pgvector)
+
+The migration makes the column and the index (see the migration guide). The model reads it with `VectorCast`:
+
+```dart
+@Column(cast: VectorCast())
+List<double>? embedding;
+```
+
+Find the rows that are most similar to a vector:
+
+```dart
+List<Doc> docs = await Doc()
+    .selectVectorDistance('embedding', query) // docs.first.originalMap['distance']
+    .whereVectorDistance('embedding', query, max: 0.4)
+    .orderByVectorDistance('embedding', query)
+    .limit(5)
+    .get();
+```
+
+- Always add `limit()`. Without it, Postgres does not use the index.
+- The default distance is `VectorDistance.cosine`. Give the same distance to the index and to each query.
+- An HNSW index is approximate. With a large `limit()` or `offset()`, or with `where` conditions, it can return fewer rows than the rows that match. If this occurs, increase `hnsw.max_scan_tuples` (the default is 20000) and `hnsw.scan_mem_multiplier` (the default is 1) in Postgres. With pgvector 0.8, also set `hnsw.iterative_scan` to `strict_order`.
+- For the same reason, a high page of `paginate()` can be empty. `chunk()` and `lazy()` throw a `StateError` with a vector order. Do not use them with `orderBy('distance')`.
+- With `distinct()`, use `selectVectorDistance()` and `orderBy('distance')`.
+- The ORM does not make embeddings. Get them from your embedding API.
+- `QueryBuilder.table()` gives the raw bytes of the column. Read them with `const VectorCast().get(row['embedding'])`.
+
 ## Relations
 
 Add a relation field, then run `dart run build_runner build`.

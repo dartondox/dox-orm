@@ -142,6 +142,23 @@ table.renameColumn('bio', 'about');
 table.dropConstrainedForeignId('user_id');
 ```
 
+### Vector columns (Postgres with pgvector)
+
+```dart
+await schema.ensureVectorExtension();
+await schema.create('docs', (Table table) {
+  table.id();
+  table.vector('embedding', 1536).nullable();
+  table.vectorIndex('embedding'); // HNSW, cosine distance
+});
+```
+
+- The Postgres server must have pgvector. The `postgres` Docker image does not have it. Use `pgvector/pgvector:pg16`.
+- The number of dimensions must be the same as in your embedding model. An index can have a maximum of 2000 dimensions.
+- For a different distance, use `table.vectorIndex('embedding', distance: VectorDistance.l2)`. Each query must use the same distance.
+- A second vector index on the same column must have its own `name`.
+- MySQL, MariaDB and SQLite throw an `UnsupportedError`.
+
 ## Run migrations
 
 ```bash

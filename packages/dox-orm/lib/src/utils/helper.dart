@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dox_orm/dox_orm.dart';
 
@@ -6,8 +7,8 @@ import '../drivers/db_driver.dart' show SqlParam, findSqlParams;
 import '../drivers/model_rows.dart';
 import '../get.dart' show selectSql;
 import '../limit.dart';
+import '../order_by.dart' show dropOrderValues;
 import '../relationships/keys.dart';
-import '../select.dart' show dropSelectValues;
 import 'cast_reads.dart';
 
 final RegExp _notWord = RegExp(r'[^\w]');
@@ -66,19 +67,59 @@ class QueryBuilderHelper<T> {
     String sql = selectSql(sub);
     Map<String, dynamic> values = sub.substitutionValues;
     String prefix = '${keyPrefix}dox_sub${_subCount++}_';
-    bool mysql = queryBuilder.dbDriver.getName() == Driver.mysql;
+    return renameParams(sql, values, (String name) {
+      queryBuilder.addSubstitutionValues('$prefix$name', values[name]);
+      return '$prefix$name';
+    });
+  }
+
+  /// [sql] with a new name for each `@name` that has a value in [values].
+  /// [rename] gives the new name.
+  String renameParams(
+    String sql,
+    Map<String, dynamic> values,
+    String Function(String name) rename,
+  ) {
     StringBuffer out = StringBuffer();
     int copied = 0;
-    for (SqlParam p in findSqlParams(sql, mysql: mysql)) {
+    for (SqlParam p in _params(sql)) {
       if (!values.containsKey(p.name)) continue;
       out
         ..write(sql.substring(copied, p.start))
-        ..write('@$prefix${p.name}');
+        ..write('@${rename(p.name)}');
       copied = p.end;
-      queryBuilder.addSubstitutionValues('$prefix${p.name}', values[p.name]);
     }
     out.write(sql.substring(copied));
     return out.toString();
+  }
+
+  /// every `@name` of [sql], with the string and comment rules of the driver
+  List<SqlParam> _params(String sql) {
+    Driver driver = queryBuilder.dbDriver.getName();
+    return findSqlParams(
+      sql,
+      mysql: driver == Driver.mysql,
+      postgres: driver == Driver.postgres,
+    );
+  }
+
+  /// the sql of the [distance] of [column] to [vector], with the name and
+  /// the value of its param. the param has no cast: Postgres takes the
+  /// type of the column.
+  (String, String, String) vectorDistance(
+    String column,
+    List<double> vector,
+    VectorDistance distance,
+  ) {
+    if (queryBuilder.dbDriver.getName() != Driver.postgres) {
+      throw UnsupportedError('vector queries need Postgres with pgvector');
+    }
+    String key = parseColumnKey(column);
+    return (
+      '${wrap(column)} ${distance.operator} $key',
+      key.substring(1),
+      jsonEncode(vector),
+    );
   }
 
   /// quote a table or column name for the current driver
@@ -120,14 +161,41 @@ class QueryBuilderHelper<T> {
       query += queryBuilder.getOrderByQuery();
       query += queryBuilder.getLimitQuery();
     } else {
-      /// a count has no LIMIT and no select, so it must not send their
-      /// values
-      queryBuilder.substitutionValues
-        ..remove(Limit.limitKey)
-        ..remove(Limit.offsetKey);
-      dropSelectValues(queryBuilder);
+      /// a count has no LIMIT, so it must not send its values. [valuesOf]
+      /// leaves out the values of the select part.
+      dropOrderAndLimitValues();
     }
     return query;
+  }
+
+  /// the values of this query for [sql]. A get() before may have added
+  /// the values of the select part (selectRaw(), withCount()), and [sql]
+  /// may not have that part: Postgres does not take a value that the sql
+  /// does not use. Such a value is left out only when [sql] does not use
+  /// its name, because a where can use the same name.
+  Map<String, dynamic> valuesOf(String sql) {
+    Map<String, dynamic> values = queryBuilder.substitutionValues;
+    Iterable<String>? select = queryBuilder.$state.selectValues?.keys;
+    Set<String>? aggregates = queryBuilder.$state.aggregateValues;
+    if (select == null && aggregates == null) return values;
+    Set<String> unused = <String>{...?select, ...?aggregates};
+    for (SqlParam p in _params(sql)) {
+      unused.remove(p.name);
+    }
+    if (unused.isEmpty) return values;
+    return <String, dynamic>{
+      for (MapEntry<String, dynamic> e in values.entries)
+        if (!unused.contains(e.key)) e.key: e.value,
+    };
+  }
+
+  /// removes the ORDER BY, LIMIT and OFFSET values that an earlier run of
+  /// this query added, for sql without these parts
+  void dropOrderAndLimitValues() {
+    queryBuilder.substitutionValues
+      ..remove(Limit.limitKey)
+      ..remove(Limit.offsetKey);
+    dropOrderValues(queryBuilder);
   }
 
   /// the part after `UPDATE t SET ...` or `DELETE FROM t`.
@@ -157,6 +225,7 @@ class QueryBuilderHelper<T> {
         'groupBy() and having() can not be used with update() or delete()',
       );
     }
+
     String join = queryBuilder.getJoinQuery();
     String orderBy = queryBuilder.getOrderByQuery();
     String limit = queryBuilder.getLimitQuery();
@@ -201,7 +270,7 @@ class QueryBuilderHelper<T> {
     Map<String, dynamic>? given,
     bool driverRows,
   ) {
-    Map<String, dynamic> values = given ?? queryBuilder.substitutionValues;
+    Map<String, dynamic> values = given ?? valuesOf(query);
     String? connection = queryBuilder.connection;
     if (queryBuilder.shouldDebug) {
       queryBuilder.logger.log(query, values, connection);

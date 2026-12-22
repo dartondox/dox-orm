@@ -100,7 +100,11 @@ class Logger {
     SchemaGrammar grammar = SchemaGrammar.of(driver);
     StringBuffer out = StringBuffer();
     int copied = 0;
-    for (SqlParam p in findSqlParams(query, mysql: driver == Driver.mysql)) {
+    for (SqlParam p in findSqlParams(
+      query,
+      mysql: driver == Driver.mysql,
+      postgres: driver == Driver.postgres,
+    )) {
       out.write(query.substring(copied, p.start));
       copied = p.end;
       dynamic value = values[p.name];

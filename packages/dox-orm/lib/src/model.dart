@@ -579,7 +579,11 @@ class Model<T> extends QueryBuilder<T> {
   /// true when the model value [a] is the same as the saved value [b].
   /// a map or a list is never the same, it can be changed in place.
   static bool _same(dynamic a, dynamic b) {
-    if (a is Map || a is List || b is Map || b is List) return false;
+    /// but the row of the driver keeps the bytes of a pgvector column, so
+    /// save() does not send (and index) an unchanged vector again.
+    if (a is Map || a is List || b is Map || b is List) {
+      return a is List<double> && b is Uint8List && VectorCast.isStoredAs(a, b);
+    }
 
     /// two dates: the same moment and both UTC or both local, like their
     /// iso texts, without making the texts
@@ -1382,6 +1386,13 @@ class Model<T> extends QueryBuilder<T> {
   /// Unlike [_same], a map or a list is compared by its JSON, and a
   /// time by its moment.
   static bool _sameValue(dynamic a, dynamic b) {
+    if (a is List<double> && b is Uint8List) {
+      return VectorCast.isStoredAs(a, b);
+    }
+
+    /// a pgvector column that was read, and a plain list
+    if (a is Float32List && b is List<double>) b = Float32List.fromList(b);
+    if (b is Float32List && a is List<double>) a = Float32List.fromList(a);
     if (a is TypedData || b is TypedData) {
       return a is TypedData && b is TypedData && _sameBytes(a, b);
     }

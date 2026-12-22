@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'utils/cast_reads.dart' show CastReads;
 
@@ -53,6 +54,57 @@ class ListCast<E> extends Cast<List<E>> {
 
   @override
   dynamic set(List<E>? value) => value;
+}
+
+/// A pgvector `vector` column (Postgres), see `Table.vector`.
+///
+/// ```
+/// @Column(cast: VectorCast())
+/// List<double>? embedding;
+/// ```
+///
+/// pgvector stores 32 bit floats, so `0.1` reads back as
+/// `0.10000000149011612`.
+class VectorCast extends Cast<List<double>> {
+  const VectorCast();
+
+  /// [value] is the binary form that the Postgres driver gives (u16 size,
+  /// u16 unused, then big endian float4 items), a text like `[1,2]`, or a
+  /// list
+  @override
+  List<double>? get(dynamic value) {
+    if (value == null) return null;
+    if (value is Uint8List) {
+      ByteData data = ByteData.sublistView(value);
+      Float32List items = Float32List(data.getUint16(0));
+      for (int i = 0; i < items.length; i++) {
+        items[i] = data.getFloat32(4 + i * 4);
+      }
+      return items;
+    }
+    if (value is List<double>) return value;
+    dynamic list = value is String ? jsonDecode(value) : value;
+    return <double>[
+      for (dynamic item in list as List<dynamic>) (item as num).toDouble(),
+    ];
+  }
+
+  @override
+  dynamic set(List<double>? value) => value;
+
+  /// true when [value] is stored as [bytes], the binary form of [get]
+  static bool isStoredAs(List<double> value, Uint8List bytes) {
+    if (bytes.length != 4 + value.length * 4) return false;
+    ByteData data = ByteData.sublistView(bytes);
+    if (data.getUint16(0) != value.length) return false;
+
+    /// the same rounding to 32 bits as in the database
+    Float32List items = Float32List.fromList(value);
+    for (int i = 0; i < items.length; i++) {
+      if (items[i] != data.getFloat32(4 + i * 4)) return false;
+    }
+    return true;
+  }
 }
 
 /// A bool from a bool, a number (like tinyint 0 and 1) or a text

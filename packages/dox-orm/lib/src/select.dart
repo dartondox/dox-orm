@@ -2,18 +2,15 @@ import 'main.dart';
 import 'query_builder.dart';
 import 'shared_mixin.dart';
 import 'types/orm_flags.dart';
+import 'types/vector_distance.dart';
 
-/// removes the selectRaw() values of [qb] from its values. count() and
-/// the other queries that do not use the select part call it, so
-/// Postgres does not get values that the sql does not use. it is a
-/// function, not a query method, so it can not clash with a model field.
+/// removes the selectRaw() values of [qb] from its values, for a new
+/// select part. a value that a where uses too stays. it is a function, not
+/// a query method, so it can not clash with a model field.
 void dropSelectValues(QueryBuilder<dynamic> qb) {
-  Map<String, dynamic>? values = qb._selectValues;
-  if (values == null || !qb._selectValuesAdded) return;
-  for (String key in values.keys) {
-    qb.substitutionValues.remove(key);
-  }
-  qb._selectValuesAdded = false;
+  Set<String>? own = qb.$state.ownSelectValues;
+  own?.forEach(qb.substitutionValues.remove);
+  own?.clear();
 }
 
 mixin Select<T> implements SharedMixin<T> {
@@ -24,10 +21,6 @@ mixin Select<T> implements SharedMixin<T> {
   /// used, see [dropSelectValues].
   Map<String, dynamic>? get _selectValues => $stateOrNull?.selectValues;
   set _selectValues(Map<String, dynamic>? value) => $state.selectValues = value;
-
-  /// true while the [_selectValues] are in the values of the query
-  bool get _selectValuesAdded => $stateOrNull?.selectValuesAdded ?? false;
-  set _selectValuesAdded(bool value) => $state.selectValuesAdded = value;
 
   /// true after select() or selectRaw(), see [OrmFlags.selectRawAdds]
   bool get _selectSet => $stateOrNull?.selectSet ?? false;
@@ -83,11 +76,18 @@ mixin Select<T> implements SharedMixin<T> {
     Map<String, dynamic>? values = _selectValues;
     if (values != null) {
       Map<String, dynamic> all = substitutionValues;
+
+      /// a query that ran before may share a name when the value is the
+      /// same: the where came after the first run
+      bool ranBefore = $state.ownSelectValues != null;
+      Set<String> own = $state.ownSelectValues ??= <String>{};
+      Set<String>? aggregates = $state.aggregateValues;
       for (MapEntry<String, dynamic> e in values.entries) {
-        /// a name that another part of the query uses too would get one
-        /// value in both places, and count() would drop it from both
-        if (all.containsKey(e.key) &&
-            !(_selectValuesAdded && all[e.key] == e.value)) {
+        /// a value that only an aggregate added is not in the way
+        if (!all.containsKey(e.key) || (aggregates?.remove(e.key) ?? false)) {
+          all[e.key] = e.value;
+          own.add(e.key);
+        } else if (!ranBefore || all[e.key] != e.value) {
           throw ArgumentError.value(
             e.key,
             'selectRaw',
@@ -96,8 +96,6 @@ mixin Select<T> implements SharedMixin<T> {
           );
         }
       }
-      all.addAll(values);
-      _selectValuesAdded = true;
     }
     return _distinct ? 'DISTINCT $_select' : _select;
   }
@@ -142,6 +140,35 @@ mixin Select<T> implements SharedMixin<T> {
     }
     dropSelectValues(queryBuilder);
     _selectValues = null;
+    _selectSet = true;
+    return queryBuilder;
+  }
+
+  /// add the distance of the pgvector [column] to [vector] to the selected
+  /// columns, named [as]. Postgres only. Call it after select(), which
+  /// replaces the columns. A model has the value in `originalMap`.
+  ///
+  /// ```
+  /// List<Doc> docs = await Doc()
+  ///     .selectVectorDistance('embedding', query)
+  ///     .orderByVectorDistance('embedding', query)
+  ///     .limit(5)
+  ///     .get();
+  /// double distance = docs.first.originalMap['distance'];
+  /// ```
+  QueryBuilder<T> selectVectorDistance(
+    String column,
+    List<double> vector, {
+    String as = 'distance',
+    VectorDistance distance = VectorDistance.cosine,
+  }) {
+    var (String sql, String key, String value) = helper.vectorDistance(
+      column,
+      vector,
+      distance,
+    );
+    _select = '$_select,$sql AS ${helper.wrap(as)}';
+    (_selectValues ??= <String, dynamic>{})[key] = value;
     _selectSet = true;
     return queryBuilder;
   }

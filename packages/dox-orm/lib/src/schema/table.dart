@@ -1,6 +1,7 @@
 import '../main.dart';
 import '../model.dart';
 import '../types/orm_flags.dart';
+import '../types/vector_distance.dart';
 import 'grammars/schema_grammar.dart';
 import 'table.column.dart';
 
@@ -20,6 +21,7 @@ enum CommandType {
   dropPrimary,
   renameIndex,
   fullText,
+  vectorIndex,
 }
 
 /// one table level change (index, foreign key, drop, rename, ...)
@@ -30,12 +32,16 @@ class TableCommand {
   final String? to;
   final ForeignKeyDefinition? foreign;
 
+  /// the distance of a `vectorIndex`
+  final VectorDistance? distance;
+
   const TableCommand(
     this.type, {
     this.columns = const <String>[],
     this.name,
     this.to,
     this.foreign,
+    this.distance,
   });
 }
 
@@ -206,6 +212,25 @@ class Table {
   }
 
   ColumnDefinition binary(String name) => _col(name, ColumnType.binary);
+
+  /// a pgvector column for embeddings with [dimensions] items. Postgres
+  /// only, the others throw an [UnsupportedError]. Run
+  /// `schema.ensureVectorExtension()` first, and read it in a model with
+  /// `VectorCast`.
+  ///
+  /// ```
+  /// await schema.ensureVectorExtension();
+  /// await schema.create('docs', (Table table) {
+  ///   table.id();
+  ///   table.vector('embedding', 1536).nullable();
+  ///   table.vectorIndex('embedding');
+  /// });
+  /// ```
+  ColumnDefinition vector(String name, int dimensions) {
+    return _add(
+      ColumnDefinition(name, ColumnType.vector, dimensions: dimensions),
+    );
+  }
 
   /// a column that only takes one of [values].
   /// ENUM on mysql, a CHECK constraint on postgres and sqlite.
@@ -413,6 +438,26 @@ class Table {
   /// [UnsupportedError].
   void fullText(Object columns, [String? name]) {
     _index(CommandType.fullText, 'fulltext', columns, name);
+  }
+
+  /// an HNSW index for `orderByVectorDistance()`. Postgres only. The index
+  /// works only for queries with the same [distance]. pgvector can index
+  /// up to 2000 dimensions. Give a [name] to a second index on the same
+  /// column. `dropIndex(<String>[column])` drops it.
+  void vectorIndex(
+    String column, {
+    VectorDistance distance = VectorDistance.cosine,
+    String? name,
+  }) {
+    List<String> cols = <String>[column];
+    commands.add(
+      TableCommand(
+        CommandType.vectorIndex,
+        columns: cols,
+        name: name ?? indexName('index', cols),
+        distance: distance,
+      ),
+    );
   }
 
   ForeignKeyDefinition foreign(Object columns, [String? name]) {

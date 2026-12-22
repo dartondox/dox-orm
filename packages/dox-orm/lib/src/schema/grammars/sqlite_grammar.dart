@@ -58,6 +58,8 @@ class SqliteGrammar extends SchemaGrammar {
         return 'BLOB';
       case ColumnType.enumeration:
         return 'VARCHAR(255)';
+      case ColumnType.vector:
+        throw noVectors();
     }
   }
 

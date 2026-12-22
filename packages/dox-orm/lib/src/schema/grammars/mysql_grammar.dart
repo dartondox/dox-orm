@@ -61,6 +61,8 @@ class MysqlGrammar extends SchemaGrammar {
         return 'ENUM(${column.allowed.map(quoteString).join(', ')})';
       case ColumnType.year:
         return 'YEAR';
+      case ColumnType.vector:
+        throw noVectors();
     }
   }
 

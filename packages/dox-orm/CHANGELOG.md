@@ -1,3 +1,21 @@
+## Unreleased
+
+- New: vector search on Postgres with [pgvector](https://github.com/pgvector/pgvector). It finds the rows that are most similar to an embedding. MySQL, MariaDB and SQLite throw an `UnsupportedError`.
+  - `schema.ensureVectorExtension()` turns on pgvector in the database.
+  - `table.vector('embedding', 1536)` adds a vector column. `table.vectorIndex('embedding')` adds an HNSW index.
+  - `@Column(cast: VectorCast())` reads and writes the column as a `List<double>`.
+  - `orderByVectorDistance('embedding', query)` puts the most similar rows first.
+  - `whereVectorDistance('embedding', query, max: 0.4)` keeps only the rows in that distance.
+  - `selectVectorDistance('embedding', query)` adds the distance to each row.
+  - `VectorDistance` has `cosine` (the default), `l2` and `innerProduct`. Use the same distance in the index and in the query.
+  - `save()` does not send a vector that did not change after the read.
+- Fix: on Postgres, a query object that you use two times could fail with `Contains superfluous variables`. This occurred for `all()` after a `get()` with `limit()`. It also occurred for `pluck()`, `update()` and `delete()` after a `get()` with values in `selectRaw()`, for each query after an `update()`, `increment()` or `decrement()`, and for `count()`, `pluck()` and a second `paginate()` after `withCount()` with conditions.
+- Fix: a query object that you use two times could lose a value of `whereRaw()`. This occurred when `selectRaw()` had a value with the same name, and `count()`, `hasRows()`, `sum()`, `paginate()`, `select()` or `selectRaw()` came after the `whereRaw()`. On MySQL and MariaDB there was no error: the count was wrong, and a later `delete()` or `update()` could change the wrong rows.
+- Fix: a raw condition in `withCount()` (and the other `with...()` aggregates) could replace the value of a `whereRaw()`, or of another aggregate, that has the same name. Thus the query used the wrong rows. Now each aggregate has its own names.
+- Fix: on Postgres, `cursor()` could fail with `Contains superfluous variables` on a query object that you use two times.
+- Fix: on Postgres, a sub query with an `E'...\'...'` or `$$...$$` string before an `@name` could fail.
+- `ColumnType` and `CommandType` have a new value (`vector` and `vectorIndex`). If you have a schema grammar of your own with a `switch` on one of them and no `default`, add the new value.
+
 ## 3.2.7
 
 - New: `model.visibleOnly(data)` gives a copy of a map (eg. `getChanges()`) with only the keys that `toJson()` would show (`hidden`, `visibleFields`, `makeHidden`, `makeVisible`). It reads no relation.

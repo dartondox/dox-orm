@@ -194,6 +194,8 @@ abstract class SchemaGrammar {
         return <String>[compileRenameIndex(table, command.name!, command.to!)];
       case CommandType.fullText:
         return <String>[compileFullText(table, command.name!, command.columns)];
+      case CommandType.vectorIndex:
+        return <String>[compileVectorIndex(table, command)];
     }
   }
 
@@ -215,6 +217,14 @@ abstract class SchemaGrammar {
         .join(' || ');
     return 'CREATE INDEX ${wrap(name)} ON ${wrap(table.name)} USING gin (($words))';
   }
+
+  /// postgres only (pgvector)
+  String compileVectorIndex(Table table, TableCommand command) {
+    throw noVectors();
+  }
+
+  UnsupportedError noVectors() =>
+      UnsupportedError('vector columns need Postgres with pgvector');
 
   String compileIndex(
     Table table,
