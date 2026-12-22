@@ -168,13 +168,9 @@ class QueryBuilder<T>
     String index = key.replaceFirst('@', '');
     substitutionValues[index] = value;
 
-    /// this part of the query needs the value now too, so the select part
-    /// and the aggregates may not remove or change it
-    QueryState<T> state = $state;
-    state.aggregateValues?.remove(index);
-    if (state.selectValuesAdded && state.selectValues!.containsKey(index)) {
-      (state.sharedSelectValues ??= <String>{}).add(index);
-    }
+    /// another part of the query needs the value too now, so a new select
+    /// part may not remove it
+    $state.ownSelectValues?.remove(index);
   }
 
   @override

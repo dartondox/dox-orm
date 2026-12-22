@@ -8,15 +8,9 @@ import 'types/vector_distance.dart';
 /// select part. a value that a where uses too stays. it is a function, not
 /// a query method, so it can not clash with a model field.
 void dropSelectValues(QueryBuilder<dynamic> qb) {
-  Map<String, dynamic>? values = qb._selectValues;
-  if (values == null || !qb._selectValuesAdded) return;
-  Set<String>? shared = qb.$state.sharedSelectValues;
-  for (String key in values.keys) {
-    if (shared == null || !shared.contains(key)) {
-      qb.substitutionValues.remove(key);
-    }
-  }
-  qb._selectValuesAdded = false;
+  Set<String>? own = qb.$state.ownSelectValues;
+  own?.forEach(qb.substitutionValues.remove);
+  own?.clear();
 }
 
 mixin Select<T> implements SharedMixin<T> {
@@ -27,10 +21,6 @@ mixin Select<T> implements SharedMixin<T> {
   /// used, see [dropSelectValues].
   Map<String, dynamic>? get _selectValues => $stateOrNull?.selectValues;
   set _selectValues(Map<String, dynamic>? value) => $state.selectValues = value;
-
-  /// true while the [_selectValues] are in the values of the query
-  bool get _selectValuesAdded => $stateOrNull?.selectValuesAdded ?? false;
-  set _selectValuesAdded(bool value) => $state.selectValuesAdded = value;
 
   /// true after select() or selectRaw(), see [OrmFlags.selectRawAdds]
   bool get _selectSet => $stateOrNull?.selectSet ?? false;
@@ -86,13 +76,16 @@ mixin Select<T> implements SharedMixin<T> {
     Map<String, dynamic>? values = _selectValues;
     if (values != null) {
       Map<String, dynamic> all = substitutionValues;
+
+      /// a query that ran before may share a name when the value is the
+      /// same: the where came after the first run
+      bool ranBefore = $state.ownSelectValues != null;
+      Set<String> own = $state.ownSelectValues ??= <String>{};
       for (MapEntry<String, dynamic> e in values.entries) {
-        /// a name that another part of the query uses too would get one
-        /// value in both places
-        bool known =
-            _selectValuesAdded ||
-            ($state.sharedSelectValues?.contains(e.key) ?? false);
-        if (all.containsKey(e.key) && !(known && all[e.key] == e.value)) {
+        if (!all.containsKey(e.key)) {
+          all[e.key] = e.value;
+          own.add(e.key);
+        } else if (!ranBefore || all[e.key] != e.value) {
           throw ArgumentError.value(
             e.key,
             'selectRaw',
@@ -101,8 +94,6 @@ mixin Select<T> implements SharedMixin<T> {
           );
         }
       }
-      all.addAll(values);
-      _selectValuesAdded = true;
     }
     return _distinct ? 'DISTINCT $_select' : _select;
   }

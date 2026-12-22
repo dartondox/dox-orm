@@ -973,7 +973,7 @@ mixin Get<T> implements SharedMixin<T> {
       );
     }
     String sql = _buildQuery();
-    Map<String, dynamic> values = substitutionValues;
+    Map<String, dynamic> values = helper.valuesOf(sql);
     if (shouldDebug) logger.log(sql, values, connection);
     Stream<List<Map<String, dynamic>>> chunks = DBDriver.withCancelToken(
       qb.cancelToken,

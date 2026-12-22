@@ -153,35 +153,39 @@ void main() async {
       expect(await Blog().pluck('title'), <String>['one']);
     });
 
-    test('one value name with two values throws', () async {
-      void Function(QueryBuilder<dynamic>) from(dynamic min) =>
+    /// each aggregate has its own names, so one name can have a value in
+    /// the where and another one in each aggregate
+    test('one value name with a value in each part', () async {
+      void Function(QueryBuilder<dynamic>) below(int max) =>
           (QueryBuilder<dynamic> q) {
-            q.whereRaw('blog_info.id >= @min', <String, dynamic>{'min': min});
+            q.whereRaw('blog_info.id <= @max', <String, dynamic>{'max': max});
           };
-      await expectLater(
-        () => Blog()
-            .whereRaw('uid >= @min', <String, dynamic>{'min': 2})
-            .withCount('blogInfos', from(1))
-            .get(),
-        throwsArgumentError,
-      );
-      await expectLater(
-        () => Blog()
-            .withCount('blogInfos as a', from(1))
-            .withCount('blogInfos as b', from(2))
-            .get(),
-        throwsArgumentError,
-      );
-
-      /// a callback may give a new value in each run
-      int min = 0;
       QueryBuilder<Blog> query = Blog()
-          .withCount('blogInfos as a', (QueryBuilder<dynamic> q) {
-            q.whereRaw('blog_info.id >= @min', <String, dynamic>{'min': ++min});
-          })
+          .whereRaw('uid <= @max', <String, dynamic>{'max': 1})
+          .withCount('blogInfos as a', below(2))
+          .withCount('blogInfos as b', below(3));
+      for (int run = 0; run < 2; run++) {
+        Blog blog = (await query.get()).single;
+        expect(blog.aggregate('a'), 2);
+        expect(blog.aggregate('b'), 3);
+        expect(await query.count(), 1);
+      }
+      expect((await query.cursor().toList()).single.aggregate('a'), 2);
+      expect(await query.forceDelete(), 1);
+      expect(await Blog().pluck('title'), <String>['two']);
+    });
+
+    test('a callback that gives a new value in each run', () async {
+      int max = 0;
+      void next(QueryBuilder<dynamic> q) =>
+          q.whereRaw('blog_info.id <= @max', <String, dynamic>{'max': ++max});
+      QueryBuilder<Blog> query = Blog()
+          .withCount('blogInfos as a', next)
+          .withCount('blogInfos as b', next)
           .orderBy('uid');
+      Blog blog = (await query.get()).first;
+      expect(<dynamic>[blog.aggregate('a'), blog.aggregate('b')], <int>[1, 2]);
       expect((await query.get()).first.aggregate('a'), 3);
-      expect((await query.get()).first.aggregate('a'), 2);
     });
 
     test('one query object, used again', () async {

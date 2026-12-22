@@ -105,6 +105,20 @@ void main() async {
     expect(await QueryBuilder.table('reuse_rows').count(), 2);
   });
 
+  test('a selectRaw() that comes after the where', () async {
+    QueryBuilder<Map<String, dynamic>> query = QueryBuilder.table('reuse_rows')
+        .selectRaw('views * @x as s', <String, dynamic>{'x': 1});
+    await query.get();
+    query.whereRaw('NOT (views <= @y)', <String, dynamic>{'y': 2}).selectRaw(
+      'views * @y as z',
+      <String, dynamic>{'y': 2},
+    );
+    expect((await query.get()).single['z'], 6);
+    query.select('views');
+    expect(await query.delete(), 1);
+    expect(await QueryBuilder.table('reuse_rows').count(), 2);
+  });
+
   test('strings with a quote in them before a value', () async {
     bool postgres = SqlQueryBuilder().dbDriver.getName() == Driver.postgres;
     if (!postgres) return;

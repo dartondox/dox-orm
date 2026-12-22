@@ -57,10 +57,10 @@ class QueryState<T> {
   // select.dart
   String select = '*';
   Map<String, dynamic>? selectValues;
-  bool selectValuesAdded = false;
 
-  /// the names in [selectValues] that a where of the query uses too
-  Set<String>? sharedSelectValues;
+  /// the names that only the select part put in [substitutionValues]. a
+  /// name that a where uses too is not here.
+  Set<String>? ownSelectValues;
   bool selectSet = false;
   bool distinct = false;
   String? fromSub;
@@ -83,7 +83,7 @@ class QueryState<T> {
   // with_count.dart, a list of a private class there
   Object? aggregates;
 
-  /// the names of the values that only the aggregates use, not a where
+  /// the names of the values that the aggregates added to the query
   Set<String>? aggregateValues;
   int hasCount = 0;
 }

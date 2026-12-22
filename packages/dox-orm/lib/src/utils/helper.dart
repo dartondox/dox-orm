@@ -67,15 +67,27 @@ class QueryBuilderHelper<T> {
     String sql = selectSql(sub);
     Map<String, dynamic> values = sub.substitutionValues;
     String prefix = '${keyPrefix}dox_sub${_subCount++}_';
+    return renameParams(sql, values, (String name) {
+      queryBuilder.addSubstitutionValues('$prefix$name', values[name]);
+      return '$prefix$name';
+    });
+  }
+
+  /// [sql] with a new name for each `@name` that has a value in [values].
+  /// [rename] gives the new name.
+  String renameParams(
+    String sql,
+    Map<String, dynamic> values,
+    String Function(String name) rename,
+  ) {
     StringBuffer out = StringBuffer();
     int copied = 0;
     for (SqlParam p in _params(sql)) {
       if (!values.containsKey(p.name)) continue;
       out
         ..write(sql.substring(copied, p.start))
-        ..write('@$prefix${p.name}');
+        ..write('@${rename(p.name)}');
       copied = p.end;
-      queryBuilder.addSubstitutionValues('$prefix${p.name}', values[p.name]);
     }
     out.write(sql.substring(copied));
     return out.toString();
