@@ -83,7 +83,8 @@ class QueryState<T> {
   // with_count.dart, a list of a private class there
   Object? aggregates;
 
-  /// the names of the values that the aggregates added to the query
+  /// the names of the values that only the aggregates put in
+  /// [substitutionValues]
   Set<String>? aggregateValues;
   int hasCount = 0;
 }

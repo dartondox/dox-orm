@@ -175,6 +175,52 @@ void main() async {
       expect(await Blog().pluck('title'), <String>['two']);
     });
 
+    /// a part with no value of its own uses the value of a callback
+    test('a value of one callback that other parts use', () async {
+      Blog counted() {
+        Blog blog = Blog();
+        blog.withCount('blogInfos as a', (QueryBuilder<dynamic> q) {
+          q.whereRaw('blog_info.id <= @max', <String, dynamic>{'max': 2});
+        });
+        return blog;
+      }
+
+      Blog? blog = await counted()
+          .withSum('blogInfos as s', 'id', (QueryBuilder<dynamic> q) {
+            q.whereRaw('blog_info.id <= @max');
+          })
+          .orderBy('uid')
+          .getFirst();
+      expect(blog?.aggregate('a'), 2);
+      expect(blog?.aggregate('s'), 3);
+
+      QueryBuilder<Blog> query = counted().whereRaw('uid < @max');
+      expect((await query.get()).single.title, 'one');
+      expect(await query.count(), 1);
+
+      /// the query gets its own value, the callback keeps its value
+      query.whereRaw('uid <= @max', <String, dynamic>{'max': 1});
+      expect(await query.get(), isEmpty);
+      query = counted();
+      await query.get();
+      query.selectRaw('uid, uid + @max as n', <String, dynamic>{'max': 5});
+      blog = (await query.orderBy('uid').get()).first;
+      expect(blog.originalMap['n'], 6);
+      expect(blog.aggregate('a'), 2);
+    });
+
+    test('a raw name that looks like a name of the ORM', () async {
+      Blog? blog = await Blog()
+          .withCount('blogInfos as a', (QueryBuilder<dynamic> q) {
+            q.where('id', '>', 0).whereRaw(
+              'blog_info.id <= @id_p0',
+              <String, dynamic>{'id_p0': 2},
+            );
+          })
+          .find(1);
+      expect(blog?.aggregate('a'), 2);
+    });
+
     test('a callback that gives a new value in each run', () async {
       int max = 0;
       void next(QueryBuilder<dynamic> q) =>

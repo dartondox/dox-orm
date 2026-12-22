@@ -168,9 +168,10 @@ class QueryBuilder<T>
     String index = key.replaceFirst('@', '');
     substitutionValues[index] = value;
 
-    /// another part of the query needs the value too now, so a new select
-    /// part may not remove it
+    /// another part of the query needs the value too now, so the select
+    /// part may not remove it and an aggregate may not change it
     $state.ownSelectValues?.remove(index);
+    $state.aggregateValues?.remove(index);
   }
 
   @override

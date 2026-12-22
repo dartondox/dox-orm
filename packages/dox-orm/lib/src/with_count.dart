@@ -181,15 +181,26 @@ mixin WithCount<T> implements SharedMixin<T> {
           'FROM ${fromTable(q)}'
           '${q.helper.getCommonQuery(isCountQuery: true)}';
 
-      /// a raw name of the callback gets the prefix too, so it can not
+      /// a raw name of the callback gets its own prefix, so it can not
       /// clash with a name of the query or of another aggregate
+      Map<String, dynamic> all = substitutionValues;
       Map<String, dynamic> values = q.substitutionValues;
       from = helper.renameParams(from, values, (String name) {
-        String key = name.startsWith(prefix) ? name : '$prefix$name';
-        substitutionValues[key] = values[name];
+        String key = name.startsWith(prefix) ? name : 'dox_aggraw${i}_$name';
+        all[key] = values[name];
         names.add(key);
         return key;
       });
+
+      /// the raw name stays too, because another part of the query can use
+      /// it with no value of its own. a value of the query itself wins.
+      for (MapEntry<String, dynamic> e in values.entries) {
+        if (e.key.startsWith(prefix)) continue;
+        if (!all.containsKey(e.key) || names.contains(e.key)) {
+          all[e.key] = e.value;
+          names.add(e.key);
+        }
+      }
       String value = a.function == 'exists'
           ? 'EXISTS (SELECT 1 $from)'
           : '(SELECT ${a.function.toUpperCase()}($column) $from)';

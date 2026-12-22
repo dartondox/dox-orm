@@ -81,8 +81,10 @@ mixin Select<T> implements SharedMixin<T> {
       /// same: the where came after the first run
       bool ranBefore = $state.ownSelectValues != null;
       Set<String> own = $state.ownSelectValues ??= <String>{};
+      Set<String>? aggregates = $state.aggregateValues;
       for (MapEntry<String, dynamic> e in values.entries) {
-        if (!all.containsKey(e.key)) {
+        /// a value that only an aggregate added is not in the way
+        if (!all.containsKey(e.key) || (aggregates?.remove(e.key) ?? false)) {
           all[e.key] = e.value;
           own.add(e.key);
         } else if (!ranBefore || all[e.key] != e.value) {
