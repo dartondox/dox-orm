@@ -8,7 +8,8 @@ export 'package:dox_orm/dox_orm.dart'
         ForeignKeyDefinition,
         OrmFlags,
         Schema,
-        Table;
+        Table,
+        VectorDistance;
 
 export 'src/migration.dart';
 export 'src/migrator.dart';

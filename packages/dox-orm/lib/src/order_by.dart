@@ -124,6 +124,11 @@ mixin OrderBy<T> implements SharedMixin<T> {
   /// last. Add a limit(): an index (`table.vectorIndex()`) is used only
   /// with a limit, and only when it has the same [distance].
   ///
+  /// An HNSW index is approximate. With a big limit() or offset(), or with
+  /// where conditions, it can give fewer rows than match. Then raise
+  /// `hnsw.ef_search` (default 40), or turn on `hnsw.iterative_scan`
+  /// (pgvector 0.8 and later) in Postgres.
+  ///
   /// ```
   /// List<Doc> similar = await Doc()
   ///     .orderByVectorDistance('embedding', queryEmbedding)

@@ -143,13 +143,19 @@ class QueryBuilderHelper<T> {
     } else {
       /// a count has no LIMIT and no select, so it must not send their
       /// values
-      queryBuilder.substitutionValues
-        ..remove(Limit.limitKey)
-        ..remove(Limit.offsetKey);
       dropSelectValues(queryBuilder);
-      dropOrderValues(queryBuilder);
+      dropOrderAndLimitValues();
     }
     return query;
+  }
+
+  /// removes the ORDER BY, LIMIT and OFFSET values that an earlier run of
+  /// this query added, for sql without these parts
+  void dropOrderAndLimitValues() {
+    queryBuilder.substitutionValues
+      ..remove(Limit.limitKey)
+      ..remove(Limit.offsetKey);
+    dropOrderValues(queryBuilder);
   }
 
   /// the part after `UPDATE t SET ...` or `DELETE FROM t`.
@@ -179,6 +185,9 @@ class QueryBuilderHelper<T> {
         'groupBy() and having() can not be used with update() or delete()',
       );
     }
+
+    /// a get() of this query before may have added them
+    dropSelectValues(queryBuilder);
     String join = queryBuilder.getJoinQuery();
     String orderBy = queryBuilder.getOrderByQuery();
     String limit = queryBuilder.getLimitQuery();

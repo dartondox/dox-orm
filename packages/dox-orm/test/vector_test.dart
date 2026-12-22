@@ -222,6 +222,28 @@ void main() async {
       expect(await Doc().where('title', 'same').count(), 0);
     });
 
+    test('one query object, used again after get()', () async {
+      QueryBuilder<Doc> similar = Doc()
+          .orderByVectorDistance('embedding', _query)
+          .limit(2);
+      expect((await similar.get()).length, 2);
+      expect((await similar.all()).length, 5);
+      expect((await similar.get()).length, 2);
+
+      QueryBuilder<Map<String, dynamic>> near() =>
+          QueryBuilder.table('vector_docs')
+              .selectVectorDistance('embedding', _query)
+              .where('title', 'near');
+      QueryBuilder<Map<String, dynamic>> query = near();
+      await query.get();
+      expect(await query.pluck('title'), <String>['near']);
+      await query.get();
+      await query.update(<String, dynamic>{'title': 'near'});
+      query = near();
+      await query.get();
+      expect(await query.delete(), 1);
+    });
+
     test('the index is used', () async {
       String plan = await SqlQueryBuilder().dbDriver.transaction(() async {
         await QueryBuilder.query('SET LOCAL enable_seqscan = off');

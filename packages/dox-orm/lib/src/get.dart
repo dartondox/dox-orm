@@ -9,6 +9,7 @@ import 'drivers/model_rows.dart';
 import 'limit.dart';
 import 'order_by.dart';
 import 'query_state.dart';
+import 'select.dart' show dropSelectValues;
 import 'where.dart';
 import 'shared_mixin.dart';
 import 'types/orm_strict.dart' show StrictWatch;
@@ -697,6 +698,9 @@ mixin Get<T> implements SharedMixin<T> {
         '${helper.wrap(columns[i])} as ${helper.wrap('dox_pluck$i')}',
     ].join(',');
     String distinct = queryBuilder.isDistinct ? 'DISTINCT ' : '';
+
+    /// a get() of this query before may have added them
+    dropSelectValues(queryBuilder);
     String q =
         "SELECT $distinct$select FROM ${queryBuilder.getFromQuery()}"
         "${helper.getCommonQuery()}${queryBuilder.getLockQuery()}";
@@ -1154,6 +1158,9 @@ mixin Get<T> implements SharedMixin<T> {
     if (queryBuilder.hasUnion) {
       throw StateError('all() can not be used on a union() query. Use get().');
     }
+
+    /// all() has no order and no limit
+    helper.dropOrderAndLimitValues();
 
     /// the where part adds soft deletes and global scopes
     String query =

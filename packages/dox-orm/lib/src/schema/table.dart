@@ -442,7 +442,8 @@ class Table {
 
   /// an HNSW index for `orderByVectorDistance()`. Postgres only. The index
   /// works only for queries with the same [distance]. pgvector can index
-  /// up to 2000 dimensions. `dropIndex(<String>[column])` drops it.
+  /// up to 2000 dimensions. Give a [name] to a second index on the same
+  /// column. `dropIndex(<String>[column])` drops it.
   void vectorIndex(
     String column, {
     VectorDistance distance = VectorDistance.cosine,
