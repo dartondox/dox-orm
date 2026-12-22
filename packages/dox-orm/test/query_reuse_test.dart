@@ -44,6 +44,10 @@ void main() async {
     query = second();
     await query.get();
     await query.update(<String, dynamic>{'views': 2});
+    expect((await query.get()).single['score'], 4);
+    await query.update(<String, dynamic>{'views': 2});
+    await query.increment('views', 0);
+    expect(await query.count(), 1);
 
     query = second();
     await query.get();

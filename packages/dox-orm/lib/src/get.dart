@@ -739,6 +739,16 @@ mixin Get<T> implements SharedMixin<T> {
   Stream<List<T>> _pagesByOffset(int size, {bool keepLimit = false}) async* {
     _checkChunkSize(size);
     QueryBuilder<T> qb = queryBuilder;
+
+    /// a vector index gives only the nearest rows, so a short page is not
+    /// the end: rows would be skipped with no error
+    if (hasVectorOrder(qb)) {
+      throw StateError(
+        'chunk() and lazy() can not be used with orderByVectorDistance(). '
+        'Use limit() and get() for the nearest rows, or remove the order '
+        'to read all rows.',
+      );
+    }
     var (int? limit, int? offset) = keepLimit
         ? limitAndOffset(qb)
         : (null, null);

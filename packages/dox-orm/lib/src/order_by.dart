@@ -29,6 +29,9 @@ void dropOrderValues(QueryBuilder<dynamic> qb) {
   qb._orderValues?.keys.forEach(qb.substitutionValues.remove);
 }
 
+/// true when [qb] has an orderByVectorDistance()
+bool hasVectorOrder(QueryBuilder<dynamic> qb) => qb._orderValues != null;
+
 mixin OrderBy<T> implements SharedMixin<T> {
   /// made on the first orderBy(), most rows never need it
   List<String>? get _orderBy => $stateOrNull?.orderBy;
@@ -121,13 +124,18 @@ mixin OrderBy<T> implements SharedMixin<T> {
 
   /// the most similar rows first: order by the distance of the pgvector
   /// [column] to [vector]. Postgres only. Rows with a null vector come
-  /// last. Add a limit(): an index (`table.vectorIndex()`) is used only
+  /// last, or are left out when Postgres uses the index. Add a limit(): an index (`table.vectorIndex()`) is used only
   /// with a limit, and only when it has the same [distance].
   ///
   /// An HNSW index is approximate. With a big limit() or offset(), or with
   /// where conditions, it can give fewer rows than match. Then raise
   /// `hnsw.ef_search` (default 40), or turn on `hnsw.iterative_scan`
-  /// (pgvector 0.8 and later) in Postgres.
+  /// (pgvector 0.8 and later) in Postgres. The same is true for a high
+  /// page of paginate(). chunk() and lazy() throw a [StateError]: they
+  /// would stop at the first short page and skip rows.
+  ///
+  /// With distinct(), add selectVectorDistance() and use
+  /// `orderBy('distance')` in place of this method.
   ///
   /// ```
   /// List<Doc> similar = await Doc()

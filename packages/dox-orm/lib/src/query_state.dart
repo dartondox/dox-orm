@@ -79,5 +79,8 @@ class QueryState<T> {
 
   // with_count.dart, a list of a private class there
   Object? aggregates;
+
+  /// the names of the values that the aggregates added to the query
+  Set<String>? aggregateValues;
   int hasCount = 0;
 }

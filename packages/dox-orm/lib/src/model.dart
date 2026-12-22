@@ -1389,6 +1389,10 @@ class Model<T> extends QueryBuilder<T> {
     if (a is List<double> && b is Uint8List) {
       return VectorCast.isStoredAs(a, b);
     }
+
+    /// a pgvector column that was read, and a plain list
+    if (a is Float32List && b is List<double>) b = Float32List.fromList(b);
+    if (b is Float32List && a is List<double>) a = Float32List.fromList(a);
     if (a is TypedData || b is TypedData) {
       return a is TypedData && b is TypedData && _sameBytes(a, b);
     }

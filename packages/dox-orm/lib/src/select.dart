@@ -9,6 +9,8 @@ import 'types/vector_distance.dart';
 /// Postgres does not get values that the sql does not use. it is a
 /// function, not a query method, so it can not clash with a model field.
 void dropSelectValues(QueryBuilder<dynamic> qb) {
+  /// the values of withCount() and the others are in the select part too
+  qb.$stateOrNull?.aggregateValues?.forEach(qb.substitutionValues.remove);
   Map<String, dynamic>? values = qb._selectValues;
   if (values == null || !qb._selectValuesAdded) return;
   for (String key in values.keys) {

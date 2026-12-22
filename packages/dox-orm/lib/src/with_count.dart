@@ -179,6 +179,7 @@ mixin WithCount<T> implements SharedMixin<T> {
           'FROM ${fromTable(q)}'
           '${q.helper.getCommonQuery(isCountQuery: true)}';
       substitutionValues.addAll(q.substitutionValues);
+      ($state.aggregateValues ??= <String>{}).addAll(q.substitutionValues.keys);
       String value = a.function == 'exists'
           ? 'EXISTS (SELECT 1 $from)'
           : '(SELECT ${a.function.toUpperCase()}($column) $from)';

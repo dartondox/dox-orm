@@ -124,6 +124,20 @@ void main() async {
       expect(blog?.aggregate('small_count'), 2);
     });
 
+    test('one query object, used again', () async {
+      QueryBuilder<Blog> query = Blog()
+          .withCount('blogInfos as small', (QueryBuilder<dynamic> q) {
+            q.where('id', '<', 3);
+          })
+          .orderBy('uid');
+      expect((await query.get()).first.aggregate('small'), 2);
+      expect(await query.count(), 2);
+      expect(await query.pluck('title'), <String>['one', 'two']);
+      expect((await query.paginate(currentPage: 1, perPage: 1)).total, 2);
+      expect((await query.paginate(currentPage: 2, perPage: 1)).total, 2);
+      expect((await query.all()).length, 2);
+    });
+
     test('find, paginate and count work with withCount', () async {
       Blog? blog = await Blog().withCount('blogInfos').find(1);
       expect(blog?.countOf('blogInfos'), 3);

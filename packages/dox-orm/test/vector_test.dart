@@ -124,6 +124,14 @@ void main() async {
       expect(again.isDirty('embedding'), false);
       again.embedding = <double>[0.1, 0.2, 0.4];
       expect(again.isDirty('embedding'), true);
+
+      /// after a save, the saved value is the list of the model
+      again.embedding = (await Doc().find(doc.id))!.embedding!..[0] = 0.7;
+      await again.save();
+      again.embedding = <double>[0.7, 0.2, 0.3];
+      expect(again.isDirty('embedding'), false);
+      again.embedding = <double>[0.7, 0.2, 0.9];
+      expect(again.isDirty('embedding'), true);
     });
 
     test('a vector of the wrong size fails', () {
@@ -182,7 +190,7 @@ void main() async {
       expect(docs.last.originalMap['distance'], closeTo(0.0194, 1e-4));
     });
 
-    test('count, paginate, chunk, reorder and sub query', () async {
+    test('count, paginate, chunk, distinct, reorder and sub query', () async {
       QueryBuilder<Doc> similar() => Doc()
           .selectVectorDistance('embedding', _query)
           .whereNotNull('embedding')
@@ -200,12 +208,21 @@ void main() async {
       expect(page.total, 4);
       expect(_titles(page.data), <String>['far']);
 
-      List<String?> read = <String?>[];
-      await similar().chunk(3, (List<Doc> docs) {
-        read.addAll(_titles(docs));
-        return true;
-      });
-      expect(read, <String>['same', 'near', 'side', 'far']);
+      /// an index gives only the nearest rows: they would skip rows
+      expect(similar().chunk(3, (List<Doc> docs) => true), throwsStateError);
+      expect(similar().lazy().toList(), throwsStateError);
+      expect((await similar().reorder().lazy(chunkSize: 3).toList()).length, 4);
+      expect(
+        (await Doc()
+                .select('title')
+                .selectVectorDistance('embedding', _query)
+                .distinct()
+                .orderBy('distance')
+                .limit(2)
+                .get())
+            .map((Doc doc) => doc.title),
+        <String>['same', 'near'],
+      );
 
       expect(_titles(await similar().reorder('title').get()), <String>[
         'far',

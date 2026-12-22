@@ -239,6 +239,8 @@ List<Doc> docs = await Doc()
 - Always add `limit()`. Without it, Postgres does not use the index.
 - The default distance is `VectorDistance.cosine`. Give the same distance to the index and to each query.
 - An HNSW index is approximate. With a large `limit()` or `offset()`, or with `where` conditions, it can return fewer rows than the rows that match. If this occurs, increase `hnsw.ef_search` (the default is 40) in Postgres. With pgvector 0.8 or later, you can also set `hnsw.iterative_scan` to `strict_order`.
+- For the same reason, a high page of `paginate()` can be empty. `chunk()` and `lazy()` throw a `StateError` with a vector order.
+- With `distinct()`, use `selectVectorDistance()` and `orderBy('distance')`.
 - The ORM does not make embeddings. Get them from your embedding API.
 - `QueryBuilder.table()` gives the raw bytes of the column. Read them with `const VectorCast().get(row['embedding'])`.
 

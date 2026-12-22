@@ -9,7 +9,7 @@
   - `selectVectorDistance('embedding', query)` adds the distance to each row.
   - `VectorDistance` has `cosine` (the default), `l2` and `innerProduct`. Use the same distance in the index and in the query.
   - `save()` does not send a vector that did not change after the read.
-- Fix: on Postgres, a query object that you use two times could fail with `Contains superfluous variables`. This occurred for `all()` after a `get()` with `limit()`. It also occurred for `pluck()`, `update()` and `delete()` after a `get()` with values in `selectRaw()`.
+- Fix: on Postgres, a query object that you use two times could fail with `Contains superfluous variables`. This occurred for `all()` after a `get()` with `limit()`. It also occurred for `pluck()`, `update()` and `delete()` after a `get()` with values in `selectRaw()`, for each query after an `update()`, `increment()` or `decrement()`, and for `count()`, `pluck()` and a second `paginate()` after `withCount()` with conditions.
 - `ColumnType` and `CommandType` have a new value (`vector` and `vectorIndex`). If you have a schema grammar of your own with a `switch` on one of them and no `default`, add the new value.
 
 ## 3.2.7

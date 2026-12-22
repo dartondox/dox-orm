@@ -2,9 +2,14 @@ import 'package:dox_orm/dox_orm.dart';
 
 import 'shared_mixin.dart';
 
-/// run [query] of [qb] and return the number of rows it changed
-Future<int> runAffectingQuery(QueryBuilder<dynamic> qb, String query) {
-  Map<String, dynamic> values = qb.substitutionValues;
+/// run [query] of [qb] with [given], or with the values of [qb], and
+/// return the number of rows it changed
+Future<int> runAffectingQuery(
+  QueryBuilder<dynamic> qb,
+  String query, [
+  Map<String, dynamic>? given,
+]) {
+  Map<String, dynamic> values = given ?? qb.substitutionValues;
   String? connection = qb.connection;
   if (qb.shouldDebug) qb.logger.log(query, values, connection);
   SqlQueryBuilder sql = SqlQueryBuilder();
@@ -39,7 +44,7 @@ mixin Update<T> implements SharedMixin<T> {
   /// key, so the table needs that column (MySQL with no join and no offset
   /// does not). groupBy() and having() throw an [ArgumentError].
   Future<int> update(Map<String, dynamic> data) {
-    return _update(data, const <String>[]);
+    return _update(data, <String>[], <String>[]);
   }
 
   /// [update] that ignores the `fillable` and `guarded` of a model.
@@ -93,15 +98,25 @@ mixin Update<T> implements SharedMixin<T> {
     String wrapped = helper.wrapWrite(column);
     String key = helper.parseColumnKey(column);
     addSubstitutionValues(key, amount);
-    return _update(extra, <String>['$wrapped = $wrapped $sign $key']);
+    return _update(
+      extra,
+      <String>['$wrapped = $wrapped $sign $key'],
+      <String>[key],
+    );
   }
 
-  /// UPDATE with the [sets] that are ready, then the [data] columns
-  Future<int> _update(Map<String, dynamic> data, List<String> sets) async {
+  /// UPDATE with the [sets] that are ready, then the [data] columns.
+  /// [keys] are the param keys of [sets].
+  Future<int> _update(
+    Map<String, dynamic> data,
+    List<String> sets,
+    List<String> keys,
+  ) async {
     List<String> columnToUpdate = <String>[...sets];
     data.forEach((String column, dynamic value) {
       String columnKey = helper.parseColumnKey(column);
       columnToUpdate.add("${helper.wrapWrite(column)} = $columnKey");
+      keys.add(columnKey);
       addSubstitutionValues(
         columnKey,
         queryBuilder.dbDriver.columnValue(value),
@@ -113,6 +128,13 @@ mixin Update<T> implements SharedMixin<T> {
     String q =
         "UPDATE ${helper.wrap(tableName)} SET ${columnToUpdate.join(',')}";
     q += helper.getWriteQuery();
-    return await runAffectingQuery(queryBuilder, q);
+
+    /// the SET values are for this query only, so the query object can be
+    /// used again
+    Map<String, dynamic> values = Map<String, dynamic>.of(substitutionValues);
+    for (String key in keys) {
+      substitutionValues.remove(key.substring(1));
+    }
+    return await runAffectingQuery(queryBuilder, q, values);
   }
 }
