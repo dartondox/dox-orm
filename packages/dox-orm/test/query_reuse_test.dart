@@ -32,6 +32,26 @@ void main() async {
     expect((await query.get()).single['views'], 2);
   });
 
+  test('a where that uses the value name of selectRaw()', () async {
+    QueryBuilder<Map<String, dynamic>> query = QueryBuilder.table('reuse_rows')
+        .selectRaw('views * @rate as score', <String, dynamic>{'rate': 2});
+    await query.get();
+    query.whereRaw('NOT (views <= @rate)', <String, dynamic>{'rate': 2});
+    expect(await query.pluck('views'), <int>[3]);
+    expect(await query.delete(), 1);
+    expect(await QueryBuilder.table('reuse_rows').count(), 2);
+  });
+
+  test('a write that throws before its sql leaves no values', () async {
+    QueryBuilder<Map<String, dynamic>> query = QueryBuilder.table('reuse_rows')
+        .where('views', '>', 1);
+    await expectLater(
+      () => query.increment('views', 1, <String, dynamic>{'a->b': 1}),
+      throwsArgumentError,
+    );
+    expect(await query.count(), 2);
+  });
+
   test('pluck(), update() and delete() after selectRaw() values', () async {
     QueryBuilder<Map<String, dynamic>> second() =>
         QueryBuilder.table('reuse_rows')

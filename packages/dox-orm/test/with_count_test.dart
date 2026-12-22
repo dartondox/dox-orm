@@ -124,6 +124,35 @@ void main() async {
       expect(blog?.aggregate('small_count'), 2);
     });
 
+    /// the where and the withCount() use one raw value name. A write that
+    /// lost the value would change the wrong rows (all of them on MySQL).
+    test('one value name in the where and in withCount()', () async {
+      Blog shared() {
+        Blog blog = Blog();
+        blog
+            .whereRaw(
+              'NOT EXISTS (SELECT 1 FROM blog_info i '
+              'WHERE i.blog_id = blog.uid AND i.id >= @min)',
+              <String, dynamic>{'min': 1},
+            )
+            .withCount('blogInfos', (QueryBuilder<dynamic> q) {
+              q.whereRaw('blog_info.id >= @min', <String, dynamic>{'min': 1});
+            });
+        return blog;
+      }
+
+      QueryBuilder<Blog> query = shared();
+      expect((await query.get()).single.title, 'two');
+      expect(await query.count(), 1);
+      expect(await query.pluck('title'), <String>['two']);
+      expect((await query.paginate(currentPage: 1, perPage: 5)).total, 1);
+      expect((await query.paginate(currentPage: 1, perPage: 5)).total, 1);
+      await query.update(<String, dynamic>{'slug': 'x'});
+      expect(await Blog().where('slug', 'x').count(), 1);
+      expect(await query.forceDelete(), 1);
+      expect(await Blog().pluck('title'), <String>['one']);
+    });
+
     test('one query object, used again', () async {
       QueryBuilder<Blog> query = Blog()
           .withCount('blogInfos as small', (QueryBuilder<dynamic> q) {

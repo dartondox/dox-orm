@@ -149,6 +149,28 @@ class QueryBuilderHelper<T> {
     return query;
   }
 
+  /// the values of this query for [sql]. A get() before may have added
+  /// the values of the select part (selectRaw(), withCount()), and [sql]
+  /// may not have that part: Postgres does not take a value that the sql
+  /// does not use. Such a value is left out only when [sql] does not use
+  /// its name, because a where can use the same name.
+  Map<String, dynamic> valuesOf(String sql) {
+    Map<String, dynamic> values = queryBuilder.substitutionValues;
+    Iterable<String>? select = queryBuilder.$state.selectValues?.keys;
+    Set<String>? aggregates = queryBuilder.$state.aggregateValues;
+    if (select == null && aggregates == null) return values;
+    Set<String> unused = <String>{...?select, ...?aggregates};
+    bool mysql = queryBuilder.dbDriver.getName() == Driver.mysql;
+    for (SqlParam p in findSqlParams(sql, mysql: mysql)) {
+      unused.remove(p.name);
+    }
+    if (unused.isEmpty) return values;
+    return <String, dynamic>{
+      for (MapEntry<String, dynamic> e in values.entries)
+        if (!unused.contains(e.key)) e.key: e.value,
+    };
+  }
+
   /// removes the ORDER BY, LIMIT and OFFSET values that an earlier run of
   /// this query added, for sql without these parts
   void dropOrderAndLimitValues() {
@@ -186,8 +208,6 @@ class QueryBuilderHelper<T> {
       );
     }
 
-    /// a get() of this query before may have added them
-    dropSelectValues(queryBuilder);
     String join = queryBuilder.getJoinQuery();
     String orderBy = queryBuilder.getOrderByQuery();
     String limit = queryBuilder.getLimitQuery();
@@ -232,7 +252,7 @@ class QueryBuilderHelper<T> {
     Map<String, dynamic>? given,
     bool driverRows,
   ) {
-    Map<String, dynamic> values = given ?? queryBuilder.substitutionValues;
+    Map<String, dynamic> values = given ?? valuesOf(query);
     String? connection = queryBuilder.connection;
     if (queryBuilder.shouldDebug) {
       queryBuilder.logger.log(query, values, connection);
