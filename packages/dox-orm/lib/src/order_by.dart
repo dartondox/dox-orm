@@ -129,10 +129,11 @@ mixin OrderBy<T> implements SharedMixin<T> {
   ///
   /// An HNSW index is approximate. With a big limit() or offset(), or with
   /// where conditions, it can give fewer rows than match. Then raise
-  /// `hnsw.ef_search` (default 40), or turn on `hnsw.iterative_scan`
-  /// (pgvector 0.8 and later) in Postgres. The same is true for a high
-  /// page of paginate(). chunk() and lazy() throw a [StateError]: they
-  /// would stop at the first short page and skip rows.
+  /// `hnsw.max_scan_tuples` and `hnsw.scan_mem_multiplier` in Postgres.
+  /// Before pgvector 1.0, also set `hnsw.iterative_scan` to
+  /// `strict_order`. The same is true for a high page of paginate().
+  /// chunk() and lazy() throw a [StateError]: they would stop at the first
+  /// short page and skip rows.
   ///
   /// With distinct(), add selectVectorDistance() and use
   /// `orderBy('distance')` in place of this method.

@@ -153,6 +153,37 @@ void main() async {
       expect(await Blog().pluck('title'), <String>['one']);
     });
 
+    test('one value name with two values throws', () async {
+      void Function(QueryBuilder<dynamic>) from(dynamic min) =>
+          (QueryBuilder<dynamic> q) {
+            q.whereRaw('blog_info.id >= @min', <String, dynamic>{'min': min});
+          };
+      await expectLater(
+        () => Blog()
+            .whereRaw('uid >= @min', <String, dynamic>{'min': 2})
+            .withCount('blogInfos', from(1))
+            .get(),
+        throwsArgumentError,
+      );
+      await expectLater(
+        () => Blog()
+            .withCount('blogInfos as a', from(1))
+            .withCount('blogInfos as b', from(2))
+            .get(),
+        throwsArgumentError,
+      );
+
+      /// a callback may give a new value in each run
+      int min = 0;
+      QueryBuilder<Blog> query = Blog()
+          .withCount('blogInfos as a', (QueryBuilder<dynamic> q) {
+            q.whereRaw('blog_info.id >= @min', <String, dynamic>{'min': ++min});
+          })
+          .orderBy('uid');
+      expect((await query.get()).first.aggregate('a'), 3);
+      expect((await query.get()).first.aggregate('a'), 2);
+    });
+
     test('one query object, used again', () async {
       QueryBuilder<Blog> query = Blog()
           .withCount('blogInfos as small', (QueryBuilder<dynamic> q) {

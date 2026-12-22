@@ -9,7 +9,6 @@ import '../get.dart' show selectSql;
 import '../limit.dart';
 import '../order_by.dart' show dropOrderValues;
 import '../relationships/keys.dart';
-import '../select.dart' show dropSelectValues;
 import 'cast_reads.dart';
 
 final RegExp _notWord = RegExp(r'[^\w]');
@@ -68,10 +67,9 @@ class QueryBuilderHelper<T> {
     String sql = selectSql(sub);
     Map<String, dynamic> values = sub.substitutionValues;
     String prefix = '${keyPrefix}dox_sub${_subCount++}_';
-    bool mysql = queryBuilder.dbDriver.getName() == Driver.mysql;
     StringBuffer out = StringBuffer();
     int copied = 0;
-    for (SqlParam p in findSqlParams(sql, mysql: mysql)) {
+    for (SqlParam p in _params(sql)) {
       if (!values.containsKey(p.name)) continue;
       out
         ..write(sql.substring(copied, p.start))
@@ -81,6 +79,16 @@ class QueryBuilderHelper<T> {
     }
     out.write(sql.substring(copied));
     return out.toString();
+  }
+
+  /// every `@name` of [sql], with the string and comment rules of the driver
+  List<SqlParam> _params(String sql) {
+    Driver driver = queryBuilder.dbDriver.getName();
+    return findSqlParams(
+      sql,
+      mysql: driver == Driver.mysql,
+      postgres: driver == Driver.postgres,
+    );
   }
 
   /// the sql of the [distance] of [column] to [vector], with the name and
@@ -141,9 +149,8 @@ class QueryBuilderHelper<T> {
       query += queryBuilder.getOrderByQuery();
       query += queryBuilder.getLimitQuery();
     } else {
-      /// a count has no LIMIT and no select, so it must not send their
-      /// values
-      dropSelectValues(queryBuilder);
+      /// a count has no LIMIT, so it must not send its values. [valuesOf]
+      /// leaves out the values of the select part.
       dropOrderAndLimitValues();
     }
     return query;
@@ -160,8 +167,7 @@ class QueryBuilderHelper<T> {
     Set<String>? aggregates = queryBuilder.$state.aggregateValues;
     if (select == null && aggregates == null) return values;
     Set<String> unused = <String>{...?select, ...?aggregates};
-    bool mysql = queryBuilder.dbDriver.getName() == Driver.mysql;
-    for (SqlParam p in findSqlParams(sql, mysql: mysql)) {
+    for (SqlParam p in _params(sql)) {
       unused.remove(p.name);
     }
     if (unused.isEmpty) return values;

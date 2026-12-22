@@ -159,6 +159,7 @@ mixin WithCount<T> implements SharedMixin<T> {
       throw StateError('withCount() needs a model query, like User().');
     }
     String sql = '';
+    Set<String> added = <String>{};
     for (int i = 0; i < list.length; i++) {
       _Aggregate a = list[i];
       QueryBuilder<dynamic> q = _relationQuery(
@@ -178,14 +179,50 @@ mixin WithCount<T> implements SharedMixin<T> {
       String from =
           'FROM ${fromTable(q)}'
           '${q.helper.getCommonQuery(isCountQuery: true)}';
-      substitutionValues.addAll(q.substitutionValues);
-      ($state.aggregateValues ??= <String>{}).addAll(q.substitutionValues.keys);
+      _addAggregateValues(q.substitutionValues, added);
       String value = a.function == 'exists'
           ? 'EXISTS (SELECT 1 $from)'
           : '(SELECT ${a.function.toUpperCase()}($column) $from)';
       sql += ', $value AS ${helper.wrap(a.key)}';
     }
     return sql;
+  }
+
+  /// adds the [values] of one aggregate to the query. [added] has the names
+  /// that this run added. A value of an earlier run is replaced, because
+  /// the callback can give a new one (eg. `DateTime.now()`). A name that
+  /// another part of the query uses with a different value throws an
+  /// [ArgumentError]: the query sends one value for each name.
+  void _addAggregateValues(Map<String, dynamic> values, Set<String> added) {
+    Map<String, dynamic> all = substitutionValues;
+    Set<String> own = $state.aggregateValues ??= <String>{};
+    for (MapEntry<String, dynamic> e in values.entries) {
+      String key = e.key;
+      bool replace = own.contains(key) && !added.contains(key);
+      if (all.containsKey(key) && !replace) {
+        if (_equal(all[key], e.value)) continue;
+        throw ArgumentError.value(
+          key,
+          'withCount',
+          'is a value name that the query uses already with another value. '
+              'Use unique names for the values of raw conditions',
+        );
+      }
+      all[key] = e.value;
+      own.add(key);
+      added.add(key);
+    }
+  }
+
+  static bool _equal(dynamic a, dynamic b) {
+    if (a is List && b is List) {
+      if (a.length != b.length) return false;
+      for (int i = 0; i < a.length; i++) {
+        if (!_equal(a[i], b[i])) return false;
+      }
+      return true;
+    }
+    return a == b;
   }
 
   /// the query of [relation], matched to the parent row by a column.

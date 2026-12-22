@@ -997,7 +997,7 @@ mixin Where<T> implements SharedMixin<T> {
     String sql =
         'SELECT 1 FROM ${q.helper.wrap(q.tableName)}'
         '${q.helper.getCommonQuery(isCountQuery: true)}';
-    substitutionValues.addAll(q.substitutionValues);
+    q.helper.valuesOf(sql).forEach(addSubstitutionValues);
     return _rawQuery(type, "${not ? 'NOT EXISTS' : 'EXISTS'} ($sql)");
   }
 

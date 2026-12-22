@@ -526,6 +526,7 @@ const int _slash = 0x2f;
 const int _star = 0x2a;
 const int _hash = 0x23;
 const int _atSign = 0x40;
+const int _dollar = 0x24;
 
 /// a letter, a digit or `_`, like `\w`
 bool _isWord(int c) =>
@@ -540,18 +541,27 @@ bool _isWord(int c) =>
 /// comment only when a space follows, like MySQL. `/*! ... */` and
 /// `/*M! ... */` are not comments in [mysql] mode: MySQL runs the SQL in
 /// them, so their `@name` is found.
+/// in [postgres] mode the rules are the ones of the Postgres driver: `\`
+/// escapes the next char in an `E''` string, `$tag$ ... $tag$` is a string,
+/// and a backtick is a normal char.
 /// ponytail: a MySQL server with `NO_BACKSLASH_ESCAPES` does not treat `\`
 /// as an escape, so a string that ends in `\` (eg. `'C:\'`) is read wrong
 /// and the `@name` after it is skipped. the default sql_mode is fine.
-List<SqlParam> findSqlParams(String sql, {bool mysql = false}) {
+List<SqlParam> findSqlParams(
+  String sql, {
+  bool mysql = false,
+  bool postgres = false,
+}) {
   List<SqlParam> found = <SqlParam>[];
   int n = sql.length;
   int i = 0;
   while (i < n) {
     int c = sql.codeUnitAt(i);
-    if (c == _quote || c == _doubleQuote || c == _backtick) {
+    if (c == _quote || c == _doubleQuote || (c == _backtick && !postgres)) {
       // '' inside a string is a close and an open: still inside
-      bool escapes = mysql && c != _backtick;
+      bool escapes = postgres
+          ? c == _quote && _isEscapeString(sql, i)
+          : mysql && c != _backtick;
       i++;
       while (i < n) {
         int d = sql.codeUnitAt(i++);
@@ -566,6 +576,8 @@ List<SqlParam> findSqlParams(String sql, {bool mysql = false}) {
         sql.codeUnitAt(i + 1) == _minus &&
         (!mysql || i + 2 >= n || sql.codeUnitAt(i + 2) <= 0x20)) {
       i = _lineEnd(sql, i);
+    } else if (c == _dollar && postgres) {
+      i = _dollarEnd(sql, i);
     } else if (c == _hash && mysql) {
       i = _lineEnd(sql, i);
     } else if (c == _slash && i + 1 < n && sql.codeUnitAt(i + 1) == _star) {
@@ -589,6 +601,30 @@ List<SqlParam> findSqlParams(String sql, {bool mysql = false}) {
     }
   }
   return found;
+}
+
+/// true when the quote at [i] opens a Postgres `E'...'` string: it follows
+/// an `e` or `E` that is not the end of a longer word
+bool _isEscapeString(String sql, int i) =>
+    i > 0 &&
+    (sql.codeUnitAt(i - 1) | 0x20) == 0x65 &&
+    (i < 2 || !_isWord(sql.codeUnitAt(i - 2)));
+
+/// index after the Postgres `$tag$ ... $tag$` string that opens at [i], or
+/// after the `$` when it opens no string. a tag does not start with a
+/// digit (`$1`).
+int _dollarEnd(String sql, int i) {
+  int n = sql.length;
+  int j = i + 1;
+  if (j < n && !(sql.codeUnitAt(j) >= 0x30 && sql.codeUnitAt(j) <= 0x39)) {
+    while (j < n && _isWord(sql.codeUnitAt(j))) {
+      j++;
+    }
+  }
+  if (j >= n || sql.codeUnitAt(j) != _dollar) return i + 1;
+  String tag = sql.substring(i, j + 1);
+  int end = sql.indexOf(tag, j + 1);
+  return end < 0 ? n : end + tag.length;
 }
 
 /// true when [sql] has `!` or `M!` at [i]: a `/*!` or `/*M!` block

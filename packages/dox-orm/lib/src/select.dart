@@ -4,15 +4,17 @@ import 'shared_mixin.dart';
 import 'types/orm_flags.dart';
 import 'types/vector_distance.dart';
 
-/// removes the selectRaw() values of [qb] from its values. count() and
-/// the other queries that do not use the select part call it, so
-/// Postgres does not get values that the sql does not use. it is a
-/// function, not a query method, so it can not clash with a model field.
+/// removes the selectRaw() values of [qb] from its values, for a new
+/// select part. a value that a where uses too stays. it is a function, not
+/// a query method, so it can not clash with a model field.
 void dropSelectValues(QueryBuilder<dynamic> qb) {
   Map<String, dynamic>? values = qb._selectValues;
   if (values == null || !qb._selectValuesAdded) return;
+  Set<String>? shared = qb.$state.sharedSelectValues;
   for (String key in values.keys) {
-    qb.substitutionValues.remove(key);
+    if (shared == null || !shared.contains(key)) {
+      qb.substitutionValues.remove(key);
+    }
   }
   qb._selectValuesAdded = false;
 }
@@ -86,9 +88,11 @@ mixin Select<T> implements SharedMixin<T> {
       Map<String, dynamic> all = substitutionValues;
       for (MapEntry<String, dynamic> e in values.entries) {
         /// a name that another part of the query uses too would get one
-        /// value in both places, and count() would drop it from both
-        if (all.containsKey(e.key) &&
-            !(_selectValuesAdded && all[e.key] == e.value)) {
+        /// value in both places
+        bool known =
+            _selectValuesAdded ||
+            ($state.sharedSelectValues?.contains(e.key) ?? false);
+        if (all.containsKey(e.key) && !(known && all[e.key] == e.value)) {
           throw ArgumentError.value(
             e.key,
             'selectRaw',

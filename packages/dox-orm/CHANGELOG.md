@@ -10,6 +10,9 @@
   - `VectorDistance` has `cosine` (the default), `l2` and `innerProduct`. Use the same distance in the index and in the query.
   - `save()` does not send a vector that did not change after the read.
 - Fix: on Postgres, a query object that you use two times could fail with `Contains superfluous variables`. This occurred for `all()` after a `get()` with `limit()`. It also occurred for `pluck()`, `update()` and `delete()` after a `get()` with values in `selectRaw()`, for each query after an `update()`, `increment()` or `decrement()`, and for `count()`, `pluck()` and a second `paginate()` after `withCount()` with conditions.
+- Fix: a query object that you use two times could lose a value of `whereRaw()`. This occurred when `selectRaw()` had a value with the same name, and `count()`, `hasRows()`, `sum()`, `paginate()`, `select()` or `selectRaw()` came after the `whereRaw()`. On MySQL and MariaDB there was no error: the count was wrong, and a later `delete()` or `update()` could change the wrong rows.
+- Fix: a raw condition in `withCount()` (and the other `with...()` aggregates) could replace the value of a `whereRaw()` that has the same name, thus the query used the wrong rows. Now two different values for one name throw an `ArgumentError`. Use unique names. The same name with the same value works as before.
+- Fix: on Postgres, a sub query with an `E'...\'...'` or `$$...$$` string before an `@name` could fail.
 - `ColumnType` and `CommandType` have a new value (`vector` and `vectorIndex`). If you have a schema grammar of your own with a `switch` on one of them and no `default`, add the new value.
 
 ## 3.2.7
