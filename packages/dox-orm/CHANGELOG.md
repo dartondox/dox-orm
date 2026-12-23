@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Fix: a `double`, `num` or `String` field of a model reads a decimal column on each database. This needs a dox_builder that has the same fix. After you upgrade the two packages, run build_runner again. `save()` does not write a rounded number over the exact digits of a decimal that did not change. A model that you do not generate again works as before.
 - New: vector search on Postgres with [pgvector](https://github.com/pgvector/pgvector). It finds the rows that are most similar to an embedding. MySQL, MariaDB and SQLite throw an `UnsupportedError`.
   - `schema.ensureVectorExtension()` turns on pgvector in the database.
   - `table.vector('embedding', 1536)` adds a vector column. `table.vectorIndex('embedding')` adds an HNSW index.
