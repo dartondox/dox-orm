@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Fix: `save()` and `getDirty()` compare a number and a text by value. Thus a `double` field on a Postgres decimal column is not dirty after a read, and `save()` does not write a rounded number over the exact digits. This also applies to a column with a cast of your own that changes a text to a number.
 - New: vector search on Postgres with [pgvector](https://github.com/pgvector/pgvector). It finds the rows that are most similar to an embedding. MySQL, MariaDB and SQLite throw an `UnsupportedError`.
   - `schema.ensureVectorExtension()` turns on pgvector in the database.
   - `table.vector('embedding', 1536)` adds a vector column. `table.vectorIndex('embedding')` adds an HNSW index.

@@ -590,7 +590,13 @@ class Model<T> extends QueryBuilder<T> {
     if (a is DateTime && b is DateTime) return a == b;
     if (a is DateTime) a = a.toIso8601String();
     if (b is DateTime) b = b.toIso8601String();
-    return a == b;
+    if (a == b) return true;
+
+    /// a decimal column: the row has a text on Postgres and a number on
+    /// MySQL and SQLite, and the field can have the other type. So
+    /// save() does not send a rounded double over the exact digits.
+    if (a is num) return b is String && num.tryParse(b) == a;
+    return a is String && b is num && a == '$b';
   }
 
   /// delete this record (soft delete when the model use SoftDeletes).
