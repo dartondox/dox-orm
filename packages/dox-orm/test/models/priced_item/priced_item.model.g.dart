@@ -129,6 +129,15 @@ class PricedItemGenerator extends Model<PricedItem>
   }
 
   @override
+  Map<String, Type> get $decimalColumns => const <String, Type>{
+    'name': String,
+    'price': double,
+    'amount': num,
+    'label': String,
+    'cost': double,
+  };
+
+  @override
   bool setColumnValue(String column, dynamic value) {
     PricedItem instance = this as PricedItem;
     switch (column) {
@@ -137,22 +146,35 @@ class PricedItemGenerator extends Model<PricedItem>
         instance.id = value;
         return true;
       case 'name':
+        if (value is num) value = '$value';
         if (value is! String?) return false;
         instance.name = value;
         return true;
       case 'price':
+        if (value is String) {
+          value = double.tryParse(value) ?? value;
+        } else if (value is num) {
+          value = value.toDouble();
+        }
         if (value is! double?) return false;
         instance.price = value;
         return true;
       case 'amount':
+        if (value is String) value = num.tryParse(value) ?? value;
         if (value is! num?) return false;
         instance.amount = value;
         return true;
       case 'label':
+        if (value is num) value = '$value';
         if (value is! String?) return false;
         instance.label = value;
         return true;
       case 'cost':
+        if (value is String) {
+          value = double.tryParse(value) ?? value;
+        } else if (value is num) {
+          value = value.toDouble();
+        }
         if (value is! double) return false;
         instance.cost = value;
         return true;

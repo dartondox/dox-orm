@@ -536,6 +536,7 @@ class Model<T> extends QueryBuilder<T> {
     values.removeWhere((String key, dynamic value) {
       return (key == updatedAtColumn && !keepUpdatedAt) ||
           _same(value, saved[key]) ||
+          _sameDecimal(key, value, saved[key]) ||
           _keepsUnknown(unknown, key, value);
     });
     return (values, id, keepUpdatedAt);
@@ -590,14 +591,42 @@ class Model<T> extends QueryBuilder<T> {
     if (a is DateTime && b is DateTime) return a == b;
     if (a is DateTime) a = a.toIso8601String();
     if (b is DateTime) b = b.toIso8601String();
-    if (a == b) return true;
-
-    /// a decimal column: the row has a text on Postgres and a number on
-    /// MySQL and SQLite, and the field can have the other type. So
-    /// save() does not send a rounded double over the exact digits.
-    if (a is num) return b is String && num.tryParse(b) == a;
-    return a is String && b is num && a == '$b';
+    return a == b;
   }
+
+  /// the columns with a `double`, `num` or `String` field that fromMap()
+  /// can read from the other form: column name => the field type, with no
+  /// `?`. The generator sets it, without the columns that have a cast or a
+  /// beforeGet. It is empty for a hand-written model and for a model made
+  /// by an old generator.
+  Map<String, Type> get $decimalColumns => const <String, Type>{};
+
+  /// true when the field value [a] of [column] is what fromMap() reads
+  /// from the saved value [b]. A decimal is a text on Postgres and a number
+  /// on MySQL and SQLite, and the field can have the other type. So save()
+  /// does not send a rounded double over the exact digits. It is only for
+  /// values that [_same] did not find the same.
+  bool _sameDecimal(String column, dynamic a, dynamic b) {
+    if (a == b) return $decimalColumns.containsKey(column);
+    if (a is num && (b is String || b is double)) {
+      Type? type = $decimalColumns[column];
+      if (type != double && type != num) return false;
+      if (b is double) return a.isNaN && b.isNaN;
+      String text = b as String;
+      if (!_decimal.hasMatch(text)) return false;
+      if (a.isNaN) return text == 'NaN';
+      return a == (a is int ? num.parse(text) : double.parse(text));
+    }
+    return a is String &&
+        b is num &&
+        $decimalColumns[column] == String &&
+        a == '$b';
+  }
+
+  /// a number as a database writes it: no hex, and no spaces around it
+  static final RegExp _decimal = RegExp(
+    r'^(-?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?|NaN|-?Infinity)$',
+  );
 
   /// delete this record (soft delete when the model use SoftDeletes).
   /// It returns how many rows it deleted: 1, or 0 when the row was not
@@ -881,7 +910,9 @@ class Model<T> extends QueryBuilder<T> {
     /// like save(): only the columns that got another value
     _lastChanges = <String, dynamic>{
       for (String key in done)
-        if (!_sameValue(values[key], old[key])) key: values[key],
+        if (!_sameValue(values[key], old[key]) &&
+            !_sameDecimal(key, map[key], old[key]))
+          key: values[key],
     };
   }
 
@@ -917,7 +948,9 @@ class Model<T> extends QueryBuilder<T> {
   /// ```
   ///
   /// It uses [setColumnValue]. A key that is not in [tableColumns] is
-  /// skipped. An ISO date text sets a `DateTime` field. A value that is
+  /// skipped. An ISO date text sets a `DateTime` field. A number text sets
+  /// a `double` or `num` field, and a number sets a `String` field. Another
+  /// value that is
   /// not of the field type throws an [ArgumentError], and so does every
   /// column of a model with no [setColumnValue] (a hand-written model, or
   /// one made by an old dox_builder). Do not pass user input to it.
@@ -1318,6 +1351,7 @@ class Model<T> extends QueryBuilder<T> {
     return <String, dynamic>{
       for (MapEntry<String, dynamic> e in columnsToMap().entries)
         if (!_sameValue(e.value, original[e.key]) &&
+            !_sameDecimal(e.key, e.value, original[e.key]) &&
             !_keepsUnknown(unknown, e.key, e.value))
           e.key: e.value,
     };

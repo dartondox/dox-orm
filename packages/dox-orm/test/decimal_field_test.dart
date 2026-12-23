@@ -2,6 +2,7 @@ import 'package:dox_orm/dox_orm.dart';
 import 'package:test/test.dart';
 
 import 'connection.dart';
+import 'models/priced_item/loose_item.model.dart';
 import 'models/priced_item/priced_item.model.dart';
 
 /// A decimal column is a String on Postgres, a double on MySQL and MariaDB,
@@ -124,5 +125,199 @@ void main() async {
       'priced_item',
     ).get()).first['price'];
     expect(stored, driver == Driver.postgres ? digits : 12345678901234567890.0);
+  });
+
+  test('a String field gives the text of the driver', () async {
+    await QueryBuilder.table('priced_item').insert(<String, dynamic>{
+      'price': '0.0000001',
+      'label': '10.00',
+      'cost': 1,
+    });
+    String whole = switch (driver) {
+      Driver.postgres => '10.00',
+      Driver.sqlite => '10',
+      _ => '10.0',
+    };
+    PricedItem item = (await PricedItem().getFirst())!;
+    expect(item.label, whole);
+
+    Map<String, dynamic> row = (await QueryBuilder.table(
+      'priced_item',
+    ).get()).first;
+    item = PricedItem().fromMap(<String, dynamic>{
+      'label': row['price'],
+      'cost': 1.0,
+    });
+    expect(item.label, driver == Driver.postgres ? '0.0000001000' : '1e-7');
+  });
+
+  test("a String field: '9.50' to '9.5' is a change", () async {
+    PricedItem item = await saved(label: '9.50');
+    String other = driver == Driver.postgres ? '9.5' : '9.50';
+    expect(item.label, isNot(other));
+    item.label = other;
+    expect(item.getDirty(), <String, dynamic>{'label': other});
+    await item.save();
+    expect(item.getChanges(), <String, dynamic>{'label': other});
+  });
+
+  test('NaN of Postgres is not a change', () async {
+    await QueryBuilder.table('priced_item')
+        .insert(<String, dynamic>{'price': 'NaN', 'amount': 'NaN', 'cost': 1});
+    PricedItem item = (await PricedItem().getFirst())!;
+    expect(item.price, isNaN);
+    expect(item.amount, isNaN);
+    expect(item.getDirty(), isEmpty);
+    item.price = 1;
+    expect(item.getDirty().keys, <String>['price']);
+    await item.save();
+    item.price = double.nan;
+    expect(item.getDirty().keys, <String>['price']);
+    await item.save();
+    expect(item.getDirty(), isEmpty);
+  }, skip: driver != Driver.postgres);
+
+  test('update(), increment() and forceFill() set the fields', () async {
+    PricedItem item = await saved();
+    await item.update(<String, dynamic>{
+      'price': '9.50',
+      'amount': '7',
+      'label': 8.25,
+      'cost': 5,
+    });
+    expect(item.price, 9.5);
+    expect(item.amount, 7);
+    expect(item.label, '8.25');
+    expect(item.cost, 5.0);
+    expect(item.wasChanged(<String>['price']), isTrue);
+    expect(item.getDirty(), isEmpty);
+
+    // the same value again is not a change
+    await item.update(<String, dynamic>{
+      'name': 'pencil',
+      'price': '9.50',
+      'label': 8.25,
+    });
+    expect(item.getChanges(), <String, dynamic>{'name': 'pencil'});
+
+    await item.increment('price');
+    expect(item.price, 10.5);
+    expect(item.getDirty(), isEmpty);
+
+    item.forceFill(<String, dynamic>{'price': 10, 'amount': '1.5'});
+    expect(item.price, 10.0);
+    expect(item.amount, 1.5);
+    expect(
+      () => item.forceFill(<String, dynamic>{'price': 'abc'}),
+      throwsArgumentError,
+    );
+    expect(
+      () => item.forceFill(<String, dynamic>{'label': true}),
+      throwsArgumentError,
+    );
+  });
+
+  test('a value that is no number and no text throws', () {
+    for (Object bad in <Object>[true, DateTime(2026)]) {
+      for (String column in <String>['name', 'price', 'amount']) {
+        expect(
+          () =>
+              PricedItem().fromMap(<String, dynamic>{'cost': 1.0, column: bad}),
+          throwsA(isA<TypeError>()),
+          reason: '$column: $bad',
+        );
+      }
+    }
+    for (String column in <String>['price', 'amount']) {
+      expect(
+        () =>
+            PricedItem().fromMap(<String, dynamic>{'cost': 1.0, column: 'abc'}),
+        throwsFormatException,
+      );
+    }
+    expect(
+      () => PricedItem().fromMap(<String, dynamic>{}),
+      throwsA(isA<TypeError>()),
+    );
+  });
+
+  group('a text column |', () {
+    setUp(() async {
+      await Schema().dropIfExists('loose_item');
+      await Schema().create('loose_item', (Table table) {
+        table.id();
+        for (String name in <String>[
+          'code',
+          'other',
+          'total',
+          'digits',
+          'title',
+          'ratio',
+          'amount',
+        ]) {
+          table.string(name).nullable();
+        }
+      });
+    });
+
+    tearDown(() => Schema().dropIfExists('loose_item'));
+
+    Future<LooseItem> read(Map<String, dynamic> row) async {
+      await QueryBuilder.table('loose_item').insert(row);
+      return (await LooseItem().getFirst())!;
+    }
+
+    Future<Map<String, dynamic>> stored() async =>
+        (await QueryBuilder.table('loose_item').get()).first;
+
+    test('a dynamic or Object field: a number over a text', () async {
+      for (String text in <String>['007', '0x10', '5']) {
+        await QueryBuilder.table('loose_item').whereRaw('1 = 1').delete();
+        LooseItem item = await read(<String, dynamic>{
+          'code': text,
+          'other': text,
+        });
+        expect(item.getDirty(), isEmpty);
+        num value = num.parse(text);
+        item
+          ..code = value
+          ..other = value;
+        expect(item.getDirty(), <String, dynamic>{
+          'code': value,
+          'other': value,
+        });
+        await item.save();
+        expect((await stored())['code'], '$value');
+        expect((await stored())['other'], '$value');
+      }
+    });
+
+    test('a cast and a beforeSave are written as before', () async {
+      LooseItem item = await read(<String, dynamic>{
+        'total': '007',
+        'digits': '007',
+      });
+      expect(item.total, 7);
+      expect(item.digits, '007');
+      expect(item.getDirty(), containsPair('total', 7));
+      item.title = 'a';
+      await item.save();
+      expect((await stored())['total'], '7');
+      expect((await stored())['digits'], '7');
+    });
+
+    test('only a plain number text is the same as a number', () async {
+      LooseItem item = await read(<String, dynamic>{
+        'ratio': '1.50',
+        'amount': '9007199254740993',
+      });
+      expect(item.ratio, 1.5);
+      expect(item.amount, 9007199254740993);
+      expect(item.getDirty(), isEmpty);
+
+      await QueryBuilder.table('loose_item').whereRaw('1 = 1').delete();
+      item = await read(<String, dynamic>{'ratio': ' 1.5 ', 'amount': '0x10'});
+      expect(item.getDirty(), <String, dynamic>{'ratio': 1.5, 'amount': 16});
+    });
   });
 }
