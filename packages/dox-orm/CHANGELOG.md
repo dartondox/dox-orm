@@ -16,6 +16,7 @@
 - Fix: on Postgres, `cursor()` could fail with `Contains superfluous variables` on a query object that you use two times.
 - Fix: on Postgres, a sub query with an `E'...\'...'` or `$$...$$` string before an `@name` could fail.
 - `ColumnType` and `CommandType` have a new value (`vector` and `vectorIndex`). If you have a schema grammar of your own with a `switch` on one of them and no `default`, add the new value.
+- Fix: `schema.dart` uses a `package:` import for `dox_orm.dart`. The initial import started with `/`, and dartc could not find the file.
 
 ## 3.2.7
 
