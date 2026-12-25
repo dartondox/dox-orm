@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import '/dox_orm.dart';
+import 'package:dox_orm/dox_orm.dart';
+
 import 'schema/sqlite_rebuilder.dart';
 
 export 'schema/grammars/mysql_grammar.dart';
