@@ -42,7 +42,8 @@ class MysqlNativeDriver extends DBDriver {
   /// `useSSL` turns on TLS, and the server
   /// certificate is checked unless `extra['verifyCertificate']` is false.
   /// A host that starts with `/` is a Unix socket file.
-  /// Throws an [UnsupportedError] when the native library does not load.
+  /// Throws an [UnsupportedError] on an operating system where the driver
+  /// can not run (see [NativeDrivers.ensureAvailable]).
   factory MysqlNativeDriver.fromConfig(ConnectionConfig config) {
     NativeDrivers.ensureAvailable(Driver.mysql);
     Map<String, dynamic> extra = config.extra;

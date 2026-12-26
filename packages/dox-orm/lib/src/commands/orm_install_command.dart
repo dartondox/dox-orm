@@ -57,7 +57,6 @@ class OrmInstallCommand extends Command {
     await installer.addDependency('dox_migration');
     await installer.addDependency('dox_builder', dev: true);
     await installer.addDependency('build_runner', dev: true);
-    _skipOtherDrivers(installer, driver);
 
     installer.writeFile('lib/config/database.dart', databaseConfig(app));
     installer.writeFile('lib/providers/orm_provider.dart', ormProvider(app));
@@ -70,12 +69,7 @@ class OrmInstallCommand extends Command {
     }
 
     await installer.buildRunner();
-    String pubspec = File('${installer.root.path}/pubspec.yaml')
-        .readAsStringSync();
     installer.printSummary(<String>[
-      if (pubspec.contains('dox_${driver}_native:'))
-        'pubspec.yaml skips the $driver driver: remove the '
-            '`dox_${driver}_native:` and `skip: true` lines under hooks.',
       if (driver != 'sqlite')
         'Check DB_CONNECTION=$driver, DB_HOST, DB_NAME, DB_USERNAME and '
             'DB_PASSWORD in .env. A key that was already there is not changed.',
@@ -98,31 +92,6 @@ class OrmInstallCommand extends Command {
       }
     }
     return drivers.contains(driver) ? driver : null;
-  }
-
-  /// dox_orm has the Postgres and MySQL native drivers. An app that does
-  /// not use one skips its build, with a `skip: true` user define in
-  /// pubspec.yaml. Only added when pubspec.yaml has no `hooks:` key.
-  void _skipOtherDrivers(Installer installer, String driver) {
-    File pubspec = File('${installer.root.path}/pubspec.yaml');
-    String text = pubspec.readAsStringSync();
-    if (RegExp(r'^hooks:', multiLine: true).hasMatch(text)) {
-      installer.note('skipped  pubspec.yaml hooks (already there)');
-      return;
-    }
-    StringBuffer block = StringBuffer(
-      '\n# Skip the build of the native database drivers this app does not\n'
-      '# use. To use one, remove its two lines.\n'
-      'hooks:\n'
-      '  user_defines:\n',
-    );
-    for (String other in <String>['postgres', 'mysql']) {
-      if (other == driver) continue;
-      block.write('    dox_${other}_native:\n      skip: true\n');
-    }
-    if (!text.endsWith('\n')) text = '$text\n';
-    pubspec.writeAsStringSync('$text$block');
-    installer.note('added    hooks to pubspec.yaml');
   }
 
   /// the getters of `AppEnv` that `lib/config/database.dart` reads

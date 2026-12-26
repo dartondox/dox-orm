@@ -91,12 +91,12 @@ await QueryBuilder.transaction(() async {
 });
 ```
 
-In a Dox app, start the ORM in a `DoxProvider`, so each isolate gets its own pool.
+In a Dox app, start the ORM in a `DoxProvider`. Each isolate starts the ORM, and all isolates of the process share one pool for Postgres or MySQL. Thus `maxConnectionCount` is the limit for the whole process.
 
 ## Features
 
 - One API for Postgres, MySQL 8+, MariaDB and SQLite.
-- Postgres and MySQL use the native Rust drivers (`dox_postgres_native`, `dox_mysql_native`). When the native library does not load, the app stops with an error that says why and how to fix it.
+- Postgres and MySQL use the Dox drivers (`dox_postgres_native`, `dox_mysql_native`). They are Dart code, and they work on Linux, macOS and Windows. TLS uses the TLS library of `dox_io`, which the build hook of `dox_io` gets. Build the app with `dart build cli`.
 - Models with `@Column`, timestamps, soft deletes, events and `hidden` fields.
 - Relations: `@HasOne`, `@HasMany`, `@BelongsTo`, `@ManyToMany`, with eager loading.
 - Filter by relations: `whereHas`, `orWhereHas`, `whereDoesntHave`, `orWhereDoesntHave` and `has('posts', '>=', 3)`. Nested names like `posts.comments` work.

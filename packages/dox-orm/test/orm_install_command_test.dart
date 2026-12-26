@@ -66,8 +66,8 @@ void main() {
     expect(read('db/migration/migrations.dart'), contains('MigrationEntry'));
     expect(read('.env'), contains('DB_CONNECTION=sqlite\n'));
     expect(read('lib/config/env.dart'), contains("dbConnection => 'sqlite'"));
-    expect(read('pubspec.yaml'), contains('dox_postgres_native:\n'));
-    expect(read('pubspec.yaml'), contains('dox_mysql_native:\n'));
+    // the drivers have no build hook, so the app needs no `hooks:` block
+    expect(read('pubspec.yaml'), isNot(contains('hooks:')));
   });
 
   test('debug comes from appConfig, DATABASE_URL from AppEnv', () async {
@@ -98,11 +98,11 @@ void main() {
     expect(env, contains("bool get isDevelopment => appEnv == 'development';"));
   });
 
-  test('postgres keeps its driver and adds its keys', () async {
+  test('postgres adds its keys and no hooks block', () async {
     await install(<String>['--driver=postgres']);
     expect(read('.env'), contains('DB_PORT=5432\n'));
-    expect(read('pubspec.yaml'), isNot(contains('dox_postgres_native:')));
-    expect(read('pubspec.yaml'), contains('dox_mysql_native:\n'));
+    expect(read('.env'), contains('DB_CONNECTION=postgres\n'));
+    expect(read('pubspec.yaml'), isNot(contains('hooks:')));
   });
 
   test('a second run changes nothing', () async {
@@ -113,7 +113,6 @@ void main() {
       if (f is File) before[f.path] = f.readAsStringSync();
     }
     await install(<String>['--driver=postgres']);
-    expect(read('pubspec.yaml'), contains('dox_postgres_native:\n'));
     for (String path in before.keys) {
       expect(File(path).readAsStringSync(), before[path], reason: path);
     }
@@ -155,14 +154,13 @@ void main() {
     expect(read('pubspec.yaml'), pubspec);
   });
 
-  test('a pubspec with no final new line gets the hooks block', () async {
-    File('${root.path}/pubspec.yaml')
-        .writeAsStringSync('name: my_app\ndependencies:\n  dox_orm: ^3.1.0');
-    await install(<String>[]);
-    expect(
-      read('pubspec.yaml'),
-      startsWith('name: my_app\ndependencies:\n  dox_orm: ^3.1.0\n\n# Skip'),
-    );
+  test('the text of pubspec.yaml is not changed', () async {
+    for (String driver in OrmInstallCommand.drivers) {
+      String pubspec = 'name: my_app\ndependencies:\n  dox_orm: ^3.1.0';
+      File('${root.path}/pubspec.yaml').writeAsStringSync(pubspec);
+      await install(<String>['--driver=$driver']);
+      expect(read('pubspec.yaml'), pubspec, reason: driver);
+    }
   });
 
   test(

@@ -22,7 +22,6 @@ dox add orm --driver=sqlite   # or postgres, mysql
 ```
 
 It adds `dox_orm` and `dox_migration`, the database config, the ORM provider, `bin/migrate.dart`, `db/migration/` and the `DB_*` keys. It never overwrites a file. Do not write these files by hand.
-The first run can download or build the unused native drivers once. After it, `pubspec.yaml` skips them.
 
 ## Make a model
 
@@ -506,10 +505,12 @@ The connections are in `lib/config/database.dart`. `DB_CONNECTION` in `.env` pic
 `DatabaseConfig`, so the app reads it from `.env` too, the same as `dox migrate`.
 `lib/providers/orm_provider.dart` starts the ORM in every isolate with
 `SqlQueryBuilder.initializeWithDatabaseConfig(databaseConfig)`.
+For Postgres and MySQL, all isolates of the process share one pool.
 
 ### Pool settings (Postgres and MySQL)
 
-Put them in `extra` of the `ConnectionConfig`. A `Duration`, or an int of seconds.
+Put them in `extra` of the `ConnectionConfig`. A time is a `Duration`, or an int of seconds.
+`maxConnectionCount` is the total for all isolates of the process, not for each isolate.
 
 ```dart
 extra: <String, dynamic>{
@@ -556,37 +557,26 @@ SQLite does not support it: the query runs to its end.
 
 ## Switch from SQLite to Postgres or MySQL
 
-A new app uses SQLite. The end of `pubspec.yaml` skips the download of the two other drivers:
+A new app uses SQLite. The Postgres and MySQL drivers are Dart code in `dox_orm`.
+They have no build step of their own and no setting in `pubspec.yaml`. TLS uses the
+TLS library of `dox_io`. The build hook of `dox_io` gets that library.
 
-```yaml
-hooks:
-  user_defines:
-    dox_postgres_native:
-      skip: true
-    dox_mysql_native:
-      skip: true
-```
+1. Set `DB_CONNECTION=postgres` or `DB_CONNECTION=mysql` in `.env`.
+2. Set the other `DB_*` keys in `.env`.
+3. Start the app again.
 
-For Postgres:
+An old app can have `dox_postgres_native` or `dox_mysql_native` lines with `skip: true`
+under `hooks:` in `pubspec.yaml`. These lines have no effect. Remove them.
 
-1. In `pubspec.yaml`, remove both `dox_postgres_native` lines: the name line and the `skip: true` line under it.
-   Keep the MySQL skip.
-2. Set `DB_CONNECTION=postgres` and the other `DB_*` keys in `.env`.
-3. Run `dart pub get`, then start the app again.
+The drivers work on Linux, macOS and Windows.
+To build the app for a release, use `dart build cli` (or `dox build`). `dart compile exe` does not build it.
 
-For MySQL, do the same with `dox_mysql_native`.
-
-A driver that is still skipped stops the app with an error: the native library is not in the build.
-The fix is step 1.
-
-When the app never opens SQLite, you may also add `sqlite3: source: system`.
+When the app never opens SQLite, you can add `sqlite3: source: system`.
 Then the build does not download SQLite:
 
 ```yaml
 hooks:
   user_defines:
-    dox_mysql_native:
-      skip: true
     sqlite3:
       source: system
 ```
@@ -595,7 +585,7 @@ Do not add it when the app opens SQLite. A system without `libsqlite3` (like the
 Docker image) then fails at runtime.
 In a pub workspace, the `user_defines` block goes in the root `pubspec.yaml`.
 
-Docs: https://dartondox.dev/latest/database/#skip-unused-drivers
+Docs: https://dartondox.dev/latest/database/
 
 ## Before you finish
 

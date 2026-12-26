@@ -1,5 +1,13 @@
 ## Unreleased
 
+- The Postgres and MySQL drivers (`dox_postgres_native`, `dox_mysql_native`) are Dart code now. They have no native library of their own and no build hook, and you do not need Rust. The driver classes and the config do not change.
+  - TLS uses the TLS library of `dox_io`. The build hook of `dox_io` gets that library. A MySQL login with `caching_sha2_password` without TLS can also need it.
+  - Changed: Postgres `sslMode: verify-ca` without `sslRootCert` now also checks the host name, as `verify-full` does. With `sslRootCert`, it checks only the chain, as before.
+  - Changed: the Postgres driver does not read the environment variable `SSL_CERT_FILE`. Use `sslRootCert`.
+  - Changed: the Postgres `requestTimeout` now also includes the time that a connection uses to start (the connect, TLS and the login).
+  - The changelogs of [dox_postgres_native](https://pub.dev/packages/dox_postgres_native/changelog) and [dox_mysql_native](https://pub.dev/packages/dox_mysql_native/changelog) show all the changes.
+- Changed: the `UnsupportedError` of `createDriver()` and `SqlQueryBuilder.initializeWithDatabaseConfig()` for Postgres and MySQL has a new text. It shows on an operating system where the drivers can not run. The drivers work on Linux, macOS and Windows.
+- Changed: `dox orm:install` (`dox add orm`) does not add a `hooks:` block with `skip: true` lines to `pubspec.yaml`. These lines have no effect with the Dart drivers. You can remove them from an app that has them.
 - Fix: a `double`, `num` or `String` field of a model reads a decimal column on each database. This needs a dox_builder that has the same fix. After you upgrade the two packages, run build_runner again. `save()` does not write a rounded number over the exact digits of a decimal that did not change. A model that you do not generate again works as before.
 - New: vector search on Postgres with [pgvector](https://github.com/pgvector/pgvector). It finds the rows that are most similar to an embedding. MySQL, MariaDB and SQLite throw an `UnsupportedError`.
   - `schema.ensureVectorExtension()` turns on pgvector in the database.

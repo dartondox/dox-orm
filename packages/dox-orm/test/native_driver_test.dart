@@ -22,9 +22,9 @@ void main() {
     expect(named.runtimeType, SqlQueryBuilder().dbDriver.runtimeType);
   });
 
-  test('a native library that does not load stops with a clear error', () {
+  test('a system where the drivers can not run stops with a clear error', () {
     String? Function(Driver) real = NativeDrivers.loadError;
-    NativeDrivers.loadError = (Driver d) => 'no library (test)';
+    NativeDrivers.loadError = (Driver d) => 'no sockets (test)';
     addTearDown(() => NativeDrivers.loadError = real);
 
     for (Driver driver in <Driver>[Driver.postgres, Driver.mysql]) {
@@ -40,16 +40,25 @@ void main() {
             (UnsupportedError e) => e.message,
             'message',
             allOf(
-              contains('dox_${driver.name}_native did not load'),
-              contains('no library (test)'),
+              contains('dox_${driver.name}_native) can not run on'),
+              contains('no sockets (test)'),
+              contains('Linux, macOS and Windows'),
               contains('Fix:'),
+              isNot(contains('Rust')),
+              isNot(contains('lib_path')),
             ),
           ),
         ),
       );
     }
 
-    /// sqlite needs no native library of Dox
+    /// sqlite does not use the sockets of dox_io
     NativeDrivers.ensureAvailable(Driver.sqlite);
+  });
+
+  test('the drivers can run on this system', () {
+    for (Driver driver in Driver.values) {
+      NativeDrivers.ensureAvailable(driver);
+    }
   });
 }

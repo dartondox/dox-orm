@@ -17,8 +17,8 @@ if [ "$(uname)" = Linux ] && ! ldconfig -p | grep 'libsqlite3\.so ' >/dev/null; 
   sudo apt-get install -y libsqlite3-dev
 fi
 
-# A pubspec that has a hooks block already (like the app template, which
-# skips the Postgres and MySQL drivers) gets the sqlite3 lines inside it.
+# A pubspec that has a hooks block already gets the sqlite3 lines inside
+# it.
 for file in "$@"; do
   if grep -q '^    sqlite3:' "$file"; then
     echo "$file: sets sqlite3 already, not changed"

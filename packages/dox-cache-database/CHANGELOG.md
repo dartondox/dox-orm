@@ -1,3 +1,7 @@
+## Unreleased
+
+- README: a second connection with the same database settings uses a different database connection. Before, the text said that it has its own pool.
+
 ## 3.2.7
 
 - No changes. The version goes up with dox_orm 3.2.7.

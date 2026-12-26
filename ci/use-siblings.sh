@@ -15,10 +15,12 @@
 # tree, so all Dox packages must come from the newest code, or pub may not
 # resolve. Only the list is cloned, never the lists of the clones.
 #
-# The native packages (dox_http_native, dox_postgres_native,
-# dox_mysql_native) are cloned too. `ci/use-siblings.sh build` builds their
-# Rust library with cargo, only for this machine (linux x64 on CI), into
-# native/target/release. Their build hook takes the library from there.
+# dox_http_native is cloned too. It has a Rust library.
+# `ci/use-siblings.sh build` builds the Rust library of each clone that has
+# one (a native/Cargo.toml) with cargo, only for this machine (linux x64 on
+# CI), into native/target/release. The build hook takes the library from
+# there. The Postgres and MySQL drivers are Dart: they have no library, so
+# the build does nothing for them.
 #
 # On a tag (a release) it does nothing. A release tests on pub.dev only.
 set -euo pipefail
