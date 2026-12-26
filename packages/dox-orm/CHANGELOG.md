@@ -1,4 +1,4 @@
-## Unreleased
+## 3.3.0-alpha.1
 
 - The Postgres and MySQL drivers (`dox_postgres_native`, `dox_mysql_native`) are Dart code now. They have no native library of their own and no build hook, and you do not need Rust. The driver classes and the config do not change.
   - TLS uses the TLS library of `dox_io`. The build hook of `dox_io` gets that library. A MySQL login with `caching_sha2_password` without TLS can also need it.

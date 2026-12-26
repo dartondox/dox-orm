@@ -1,4 +1,4 @@
-## Unreleased
+## 3.3.0-alpha.1
 
 - README: a second connection with the same database settings uses a different database connection. Before, the text said that it has its own pool.
 
