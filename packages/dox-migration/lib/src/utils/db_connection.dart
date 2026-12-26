@@ -60,8 +60,8 @@ class DbConnection {
   }
 
   /// open a driver with the config from [env], see [config].
-  /// Postgres and MySQL throw an [UnsupportedError] when their native
-  /// library does not load.
+  /// Postgres and MySQL throw an [UnsupportedError] on an operating
+  /// system where the drivers can not run.
   static Future<DbConnection> open(Map<String, String> env) async {
     return DbConnection(config(env).createDriver());
   }

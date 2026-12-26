@@ -229,8 +229,8 @@ class SqlQueryBuilder {
   }
 
   /// initialize with DatabaseConfig class.
-  /// postgres and mysql throw an [UnsupportedError] when their native
-  /// library does not load.
+  /// postgres and mysql throw an [UnsupportedError] on an operating
+  /// system where the drivers can not run.
   static void initializeWithDatabaseConfig(DatabaseConfig config) {
     SqlQueryBuilder sql = SqlQueryBuilder();
     sql.databaseConfig = config;

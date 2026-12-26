@@ -558,7 +558,8 @@ SQLite does not support it: the query runs to its end.
 ## Switch from SQLite to Postgres or MySQL
 
 A new app uses SQLite. The Postgres and MySQL drivers are Dart code in `dox_orm`.
-They have no build step and no setting in `pubspec.yaml`.
+They have no build step of their own and no setting in `pubspec.yaml`. TLS uses the
+TLS library of `dox_io`. The build hook of `dox_io` gets that library.
 
 1. Set `DB_CONNECTION=postgres` or `DB_CONNECTION=mysql` in `.env`.
 2. Set the other `DB_*` keys in `.env`.
