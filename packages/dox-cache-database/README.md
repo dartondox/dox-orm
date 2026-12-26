@@ -83,8 +83,8 @@ the same database settings, and give its name to the store:
 'connection': 'cache',
 ```
 
-The second connection has its own pool, so it is outside the app
-transaction. On SQLite a second connection waits until the write
+The second connection uses a different database connection, so it is
+outside the app transaction. On SQLite a second connection waits until the write
 transaction of the first one ends.
 
 ## Database sessions
