@@ -1,31 +1,32 @@
+import 'dart:io';
+
 import 'package:dox_mysql_native/dox_mysql_native.dart';
 import 'package:dox_orm/dox_orm.dart';
 import 'package:dox_postgres_native/dox_postgres_native.dart';
 
-/// Checks that the native (Rust) library of Postgres or MySQL loads.
-/// Dox has no other driver for them, so it stops with a clear error when
-/// the library is missing.
+/// Checks that the Postgres or MySQL driver can run on this operating
+/// system. The drivers are Dart, and they use the sockets of `dox_io`.
+/// These sockets work on Linux, macOS and Windows. Dox has no other
+/// driver for these databases, so it stops with a clear error on other
+/// systems.
 class NativeDrivers {
-  /// Why the native library of [driver] does not load, or null when it
-  /// loads. Tests set it to act like a missing library.
+  /// Why [driver] can not run on this operating system, or null when it
+  /// can. Tests set it to act like a system with no sockets.
   static String? Function(Driver driver) loadError = _loadError;
 
-  /// Throws an [UnsupportedError] that says why the native library of
-  /// [driver] did not load and how to fix it. SQLite needs no native
-  /// library of Dox, so it never throws for it.
+  /// Throws an [UnsupportedError] when [driver] can not run on this
+  /// operating system. The text gives the cause and the systems that
+  /// work. SQLite does not use these sockets, so it never throws for it.
   static void ensureAvailable(Driver driver) {
     if (driver == Driver.sqlite) return;
     String? error = loadError(driver);
     if (error == null) return;
-    String name = 'dox_${driver.name}_native';
+    String database = driver == Driver.postgres ? 'Postgres' : 'MySQL';
     throw UnsupportedError(
-      '$name did not load: $error.\n'
-      'Dox needs it to talk to ${driver == Driver.postgres ? 'Postgres' : 'MySQL'}. '
-      'Fix: run the app with `dart run` or `dart build cli`. The build hook '
-      'then downloads the ready library for this platform, or builds it '
-      'from source when Rust is installed (cargo, see https://rustup.rs). '
-      'When you set `lib_path` for $name in pubspec.yaml, check that the '
-      'file is there and is built for this platform.',
+      'The $database driver (dox_${driver.name}_native) can not run on '
+      'this operating system (${Platform.operatingSystem}): $error.\n'
+      'The driver works on Linux, macOS and Windows. Fix: run the app on '
+      'one of these systems, or use SQLite (`Driver.sqlite`) here.',
     );
   }
 

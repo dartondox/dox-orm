@@ -53,7 +53,8 @@ class PostgresNativeDriver extends DBDriver {
   ///   than this when it is free.
   /// - `idleTimeout` (default: kept): close a connection that is not used
   ///   for this long.
-  /// Throws an [UnsupportedError] when the native library does not load.
+  /// Throws an [UnsupportedError] on an operating system where the driver
+  /// can not run (see [NativeDrivers.ensureAvailable]).
   factory PostgresNativeDriver.fromConfig(ConnectionConfig config) {
     NativeDrivers.ensureAvailable(Driver.postgres);
     warnUnverifiedPostgresTls(

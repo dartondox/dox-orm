@@ -374,8 +374,9 @@ class ConnectionConfig {
 
   /// make the driver of this connection: [driverFactory] when it is set,
   /// else the native driver for postgres and mysql, else the sqlite
-  /// driver. postgres and mysql throw an [UnsupportedError] when their
-  /// native library does not load (see [NativeDrivers.ensureAvailable]).
+  /// driver. postgres and mysql throw an [UnsupportedError] on an
+  /// operating system where their driver can not run (see
+  /// [NativeDrivers.ensureAvailable]).
   ///
   /// With [read] hosts it makes a [ReplicaDriver]: one driver for the
   /// write host and one for each read host.
