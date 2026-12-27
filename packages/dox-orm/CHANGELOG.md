@@ -1,3 +1,7 @@
+## Unreleased
+
+- Fix: the Postgres driver reads the environment variables `SSL_CERT_FILE` and `SSL_CERT_DIR` again, as the versions before 3.3 did. This needs `dox_postgres_native` 3.3.0-alpha.2, thus `dox_orm` now needs that version.
+
 ## 3.3.0-alpha.1
 
 - The Postgres and MySQL drivers (`dox_postgres_native`, `dox_mysql_native`) are Dart code now. They have no native library of their own and no build hook, and you do not need Rust. The driver classes and the config do not change.
