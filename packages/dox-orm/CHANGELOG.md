@@ -4,7 +4,7 @@
 - Faster: the JSON of columns, casts, query parameters and page cursors uses `dox_convert`. The JSON text does not change.
 - This package now depends on `dox_convert`.
 - Changed: on MariaDB 10.5.2 or newer, a plain TEXT column always gives a `String`, as on MySQL. This needs the next version of `dox_mysql_native`. Before, a text like `[]` or `{"a":1}` gave a `List` or a `Map`, and a model with a `String` field failed.
-  - `JSON` columns are decoded as before.
+  - `JSON` columns are decoded as before, but only if the column has a `json_valid` check. A `JSON` column that a MariaDB before 10.4.3 made has no such check, also after an upgrade of the server. If `SHOW CREATE TABLE t` shows no `json_valid` check for the column, use `ALTER TABLE t MODIFY c JSON`. Write the `NULL`, `DEFAULT` and `COMMENT` parts of the column again in that statement.
   - A JSON path in a `select()`, for example `select('meta->a')`, always gives text now. Before, an object or array at that path gave a `Map` or a `List`.
   - If a model has a `Map` or `List` field on a TEXT column, use `@Column(cast: JsonCast())` or change the column to the type `JSON`. The changelog of `dox_mysql_native` shows all the changes.
 
