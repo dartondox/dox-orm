@@ -331,7 +331,9 @@ class ConnectionConfig {
   /// the path of a PEM file with the CA certificates that Postgres TLS
   /// trusts for `verify-ca` and `verify-full`, eg. the CA of a cloud database. it is
   /// `extra['sslRootCert']` (`sslrootcert` in a url). when it is not set,
-  /// the system certificates are used.
+  /// the Mozilla roots and the system certificates are used. the files of the
+  /// environment variables `SSL_CERT_FILE` and `SSL_CERT_DIR` replace the
+  /// system certificates.
   String? get postgresSslRootCert => extra['sslRootCert'] as String?;
 
   /// max prepared statements kept per connection (default 100).
