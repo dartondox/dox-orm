@@ -290,6 +290,28 @@ void main() async {
       expect(p2.nextCursor, isNull);
     });
 
+    test('a cursor has the JSON of dart:convert', () async {
+      for (String text in <String>['é' * 64, '高🎉"' * 40]) {
+        for (int i = 1; i <= 2; i++) {
+          await Blog().where('uid', i).update(<String, dynamic>{
+            'slug': '$i$text',
+          });
+        }
+        Future<CursorPagination<Blog>> page(String? cursor) => Blog()
+            .where('uid', '<=', 2)
+            .cursorPaginate(perPage: 1, column: 'slug', cursor: cursor);
+        CursorPagination<Blog> p1 = await page(null);
+        expect(titles(p1.data), <String>['t1']);
+        String json = utf8.decode(
+          base64Url.decode(base64Url.normalize(p1.nextCursor!)),
+        );
+        Map<String, dynamic> data = jsonDecode(json) as Map<String, dynamic>;
+        expect(data['v'], contains('1$text'));
+        expect(json, jsonEncode(data));
+        expect(titles((await page(p1.nextCursor)).data), <String>['t2']);
+      }
+    });
+
     test('works with a date column', () async {
       for (int i = 1; i <= 7; i++) {
         await Blog().where('uid', i).update(<String, dynamic>{

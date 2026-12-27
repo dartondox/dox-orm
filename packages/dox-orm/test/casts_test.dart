@@ -85,6 +85,43 @@ void main() async {
       expect(jsonEncode(json), contains('"tags":["a"]'));
     });
 
+    test('JSON is the same as with dart:convert', () async {
+      // dart:convert is the reference: the package uses dox_convert
+      for (String unit in <String>['a', 'é', '高', '🎉', '"\n']) {
+        for (int n in <int>[1, 63, 64, 65, 5000]) {
+          Map<String, dynamic> meta = <String, dynamic>{
+            unit: unit * n,
+            'list': <dynamic>[0, -1, 1.5, null, <dynamic>[], unit],
+            'map': <String, dynamic>{'a': <String, dynamic>{}, 'b': true},
+          };
+          CastItem item = CastItem()
+            ..meta = meta
+            ..tags = <String>[unit * n, unit];
+          await item.save();
+          expect(item.isDirty(), isFalse);
+          CastItem? found = await CastItem().find(item.id);
+          expect(found?.meta, jsonDecode(jsonEncode(meta)), reason: unit);
+          expect(found?.tags, item.tags);
+        }
+      }
+    });
+
+    test('JsonCast gives the values and the errors of dart:convert', () {
+      for (String text in <String>[
+        '{"a": [1, 2.0, -0.0, 1e3, "\\ud800"], "a": {}}',
+        ' [ ] ',
+        '9223372036854775808',
+        '[' * 2000 + ']' * 2000,
+      ]) {
+        dynamic value = const JsonCast().get(text);
+        expect(jsonEncode(value), jsonEncode(jsonDecode(text)));
+        expect(value.runtimeType, jsonDecode(text).runtimeType);
+      }
+      for (String text in <String>['', '[1,]', '{"a"}', '01', '"a']) {
+        expect(() => const JsonCast().get(text), throwsFormatException);
+      }
+    });
+
     test('BoolCast reads numbers and text', () {
       expect(const BoolCast().get(1), true);
       expect(const BoolCast().get(0), false);

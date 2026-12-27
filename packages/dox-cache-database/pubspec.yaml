@@ -11,6 +11,7 @@ resolution: workspace
 dependencies:
   dox_annotation: ^3.2.0
   dox_cache: ^3.2.0
+  dox_convert: '>=0.0.1 <0.2.0'
   # In this workspace. bin/update_versions.sh sets it to the shared version.
   dox_orm: ^3.3.0-alpha.1
 

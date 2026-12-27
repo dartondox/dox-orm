@@ -11,6 +11,7 @@ resolution: workspace
 dependencies:
   sqlite3: ^3.7.1
   dox_annotation: ^3.2.0
+  dox_convert: '>=0.0.1 <0.2.0'
   dox_validation: ^3.2.0
   dox_postgres_native: ^3.3.0-alpha.2
   dox_mysql_native: ^3.3.0-alpha.1
