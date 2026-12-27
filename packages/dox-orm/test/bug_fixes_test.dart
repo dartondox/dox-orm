@@ -9,16 +9,6 @@ import 'models/blog_info/blog_info.model.dart';
 void main() async {
   await initQueryBuilder();
 
-  bool isMysql() => SqlQueryBuilder().dbDriver.getName() == Driver.mysql;
-
-  Future<bool> isMariaDb() async {
-    if (!isMysql()) return false;
-    List<Map<String, dynamic>> rows = await QueryBuilder.query(
-      'SELECT VERSION() as v',
-    );
-    return rows.first['v'].toString().contains('MariaDB');
-  }
-
   group('Bug fixes |', () {
     setUp(() async {
       await Schema().create('blog', (Table table) {
@@ -171,12 +161,21 @@ void main() async {
           .insert(<String, dynamic>{'title': 't', 'body': '{"a": 1}'});
       Map<String, dynamic>? blog = await QueryBuilder.table('blog').getFirst();
 
-      /// mariadb can not tell text from json, see docs
-      if (await isMariaDb()) {
-        expect(blog?['body'], <String, dynamic>{'a': 1});
-      } else {
-        expect(blog?['body'], '{"a": 1}');
+      expect(blog?['body'], '{"a": 1}');
+    });
+
+    test('a String field keeps text that looks like json', () async {
+      const List<String> texts = <String>['[]', '{"a":1}', 'plain'];
+      for (String text in texts) {
+        await (Blog()
+              ..title = 't'
+              ..description = text)
+            .save();
       }
+      List<Blog> blogs = await Blog().orderBy('uid', 'asc').get();
+      expect(blogs.map((Blog b) => b.description), texts);
+      Blog? found = await Blog().where('body', '[]').getFirst();
+      expect(found?.description, '[]');
     });
 
     test('a Dart list goes into a json column', () async {

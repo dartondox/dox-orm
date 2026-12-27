@@ -3,6 +3,10 @@
 - Fix: the Postgres driver reads the environment variables `SSL_CERT_FILE` and `SSL_CERT_DIR` again, as the versions before 3.3 did. This needs `dox_postgres_native` 3.3.0-alpha.2, thus `dox_orm` now needs that version.
 - Faster: the JSON of columns, casts, query parameters and page cursors uses `dox_convert`. The JSON text does not change.
 - This package now depends on `dox_convert`.
+- Changed: on MariaDB 10.5.2 or newer, a plain TEXT column always gives a `String`, as on MySQL. This needs the next version of `dox_mysql_native`. Before, a text like `[]` or `{"a":1}` gave a `List` or a `Map`, and a model with a `String` field failed.
+  - `JSON` columns are decoded as before.
+  - A JSON path in a `select()`, for example `select('meta->a')`, always gives text now. Before, an object or array at that path gave a `Map` or a `List`.
+  - If a model has a `Map` or `List` field on a TEXT column, use `@Column(cast: JsonCast())` or change the column to the type `JSON`. The changelog of `dox_mysql_native` shows all the changes.
 
 ## 3.3.0-alpha.1
 
