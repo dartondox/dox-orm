@@ -1,6 +1,7 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:typed_data';
+
+import 'package:dox_convert/dox_convert.dart';
 
 import '../dox_orm.dart';
 import 'relationships/keys.dart';

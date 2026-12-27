@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:dox_convert/dox_convert.dart';
 import 'package:dox_mysql_native/dox_mysql_native.dart';
 import 'package:dox_orm/dox_orm.dart';
 

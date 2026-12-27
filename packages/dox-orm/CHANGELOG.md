@@ -1,6 +1,8 @@
 ## Unreleased
 
 - Fix: the Postgres driver reads the environment variables `SSL_CERT_FILE` and `SSL_CERT_DIR` again, as the versions before 3.3 did. This needs `dox_postgres_native` 3.3.0-alpha.2, thus `dox_orm` now needs that version.
+- Faster: the JSON of columns, casts, query parameters and page cursors uses `dox_convert`. The JSON text does not change.
+- This package now depends on `dox_convert`.
 
 ## 3.3.0-alpha.1
 

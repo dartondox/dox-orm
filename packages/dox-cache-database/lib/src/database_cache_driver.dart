@@ -1,8 +1,9 @@
 import 'dart:async';
-import 'dart:convert';
+import 'dart:convert' as sdk show jsonDecode, jsonEncode;
 import 'dart:math';
 
 import 'package:dox_cache/dox_cache.dart';
+import 'package:dox_convert/dox_convert.dart';
 import 'package:dox_orm/dox_orm.dart';
 
 /// Keeps cache items in a database table, so all servers that use the
@@ -402,7 +403,7 @@ class DatabaseCacheDriver extends CacheDriver {
       // deleted or expired since the insert: try again
       if (row == null) return null;
       String? text = _plainText(row['value']);
-      Object? current = text == null ? null : jsonDecode(text);
+      Object? current = text == null ? null : _parse(text);
       if (current is! int ||
           (by > 0 && current > _maxInt - by) ||
           (by < 0 && current < _minInt - by)) {
@@ -634,9 +635,9 @@ class DatabaseCacheDriver extends CacheDriver {
 
   /// The text to store. A plain int stays plain, the same as Redis.
   String _encode(Object? value) {
-    String plain = jsonEncode(value);
     CacheEncrypter? secret = encrypter;
-    return secret == null || value is int ? plain : secret.encrypt(plain);
+    if (secret == null || value is int) return jsonEncode(value);
+    return secret.encrypt(sdk.jsonEncode(value));
   }
 
   /// The JSON text of a stored value, decrypted when needed. Null for a
@@ -655,7 +656,12 @@ class DatabaseCacheDriver extends CacheDriver {
 
   dynamic _decode(Object? stored) {
     String? text = _plainText(stored);
-    return text == null ? null : jsonDecode(text);
+    return text == null ? null : _parse(text);
+  }
+
+  /// Decrypted text does not go to dox_convert: it stays in a buffer there.
+  dynamic _parse(String text) {
+    return encrypter == null ? jsonDecode(text) : sdk.jsonDecode(text);
   }
 
   /// MariaDB gives JSON looking text of a long text column as a Map or
