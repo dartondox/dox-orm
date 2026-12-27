@@ -1,3 +1,7 @@
+## 3.3.0-alpha.2
+
+- No changes. The version goes up with dox_orm 3.3.0-alpha.2.
+
 ## 3.3.0-alpha.1
 
 - New: `schema.ensureVectorExtension()`, `table.vector()` and `table.vectorIndex()` for pgvector on Postgres (see dox_orm).
