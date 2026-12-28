@@ -4,10 +4,11 @@ import 'dart:typed_data';
 import 'package:dox_convert/dox_convert.dart';
 
 import '../dox_orm.dart';
+import 'embed.dart';
 import 'relationships/keys.dart';
 import 'types/orm_strict.dart' show StrictWatch;
 import 'utils/cast_reads.dart';
-import 'utils/helper.dart' show snakeCase, tableNameOfType;
+import 'utils/helper.dart' show plainColumnName, snakeCase, tableNameOfType;
 import 'utils/plural.dart';
 import 'union.dart';
 
@@ -279,11 +280,11 @@ class Model<T> extends QueryBuilder<T> {
       if (data.isEmpty) return data;
       throw MassAssignmentException('$runtimeType', data.keys.toList());
     }
-    Set<String> blockedNames = blocked.map(_columnName).toSet();
+    Set<String> blockedNames = blocked.map(plainColumnName).toSet();
     List<String> columns = tableColumns;
     return <String, dynamic>{
       for (MapEntry<String, dynamic> e in data.entries)
-        if (!blockedNames.contains(_columnName(e.key)) &&
+        if (!blockedNames.contains(plainColumnName(e.key)) &&
             (allowed.contains(e.key) ||
                 (allowed.isEmpty &&
                     !blockAll &&
@@ -298,15 +299,6 @@ class Model<T> extends QueryBuilder<T> {
   /// other chars is dropped: MySQL folds case of more chars than Dart
   /// toLowerCase(), so `'İS_ADMIN'` could set `is_admin`.
   static final RegExp _ascii = RegExp(r'^[\x00-\x7F]*$');
-
-  /// the column name that the database sees for [key]. The SQL builder
-  /// trims the name, a table prefix points to the same column, and
-  /// SQLite and MySQL match names without case. So `' IS_ADMIN'` and
-  /// `'users.is_admin'` set `is_admin`, and [guarded] must catch them.
-  static String _columnName(String key) {
-    String name = key.trim();
-    return name.substring(name.lastIndexOf('.') + 1).toLowerCase();
-  }
 
   /// the generator overrides it with the model columns
   List<String> get tableColumns => _tableColumns ??= <String>[];
@@ -463,6 +455,7 @@ class Model<T> extends QueryBuilder<T> {
       _savedValues = <String, dynamic>{...values, primaryKey: tempIdValue};
       _wasRecentlyCreated = true;
       _lastChanges = const <String, dynamic>{};
+      if ($embed != null) _embedLater();
     } else {
       var (Map<String, dynamic> values, dynamic id, bool keepUpdatedAt) =
           _changes();
@@ -502,6 +495,72 @@ class Model<T> extends QueryBuilder<T> {
       /// saved, so it is a normal column again
       CastReads.unknownColumns(this)
           ?.removeWhere((String key, dynamic _) => values.containsKey(key));
+      if ($embed != null) _embedLater(values.keys);
+    }
+  }
+
+  /// the text and the vector column of the `@Embed()` field, or null. The
+  /// generator (dox_builder) overrides it.
+  ({String text, String vector})? get $embed => null;
+
+  /// makes the vector of this row in the background, after the commit when a
+  /// transaction is open. With [changed] (the columns that were written), only
+  /// when the text is one of them. It never fails the save.
+  void _embedLater([Iterable<String>? changed]) {
+    var (:String text, :String vector) = $embed!;
+    Object? key = tempIdValue as Object?;
+    DBDriver driver = dbDriver;
+    if (key == null || driver.getName() != Driver.postgres) return;
+    if (changed != null &&
+        !changed.map(plainColumnName).contains(text.toLowerCase())) {
+      return;
+    }
+    EmbedJob job = EmbedJob(
+      connection: connection,
+      table: tableName,
+      primaryKey: primaryKey,
+      textColumn: text,
+      vectorColumn: vector,
+      keys: <Object>[key],
+    );
+    unawaited(driver.afterCommit(() => EmbedQueue.add(job)));
+  }
+
+  /// For the generated `embedMissing()` of a model with an `@Embed()` field.
+  Future<int> $embedMissing() async {
+    var (:String text, :String vector) = $embed!;
+    if (dbDriver.getName() != Driver.postgres) {
+      throw UnsupportedError('@Embed() needs Postgres with pgvector');
+    }
+    int done = 0;
+    Object? last;
+    while (true) {
+      QueryBuilder<Map<String, dynamic>> query = QueryBuilder.table(tableName)
+          .onWriteConnection()
+          .select(<String>[primaryKey])
+          .whereNotNull(text)
+          .whereNull(vector)
+          .orderBy(primaryKey)
+          .limit(500);
+      query.connection = connection;
+
+      /// by key, not by offset: a row that got its vector does not match any
+      /// more, and an empty text never gets one
+      if (last != null) query.where(primaryKey, '>', last);
+      List<Object> keys = <Object>[
+        for (Map<String, dynamic> row in await query.get())
+          row[primaryKey] as Object,
+      ];
+      if (keys.isEmpty) return done;
+      last = keys.last;
+      done += await EmbedJob(
+        connection: connection,
+        table: tableName,
+        primaryKey: primaryKey,
+        textColumn: text,
+        vectorColumn: vector,
+        keys: keys,
+      ).run();
     }
   }
 
@@ -2031,6 +2090,7 @@ class Model<T> extends QueryBuilder<T> {
       T row = await super.insert(model._newRowValues(model._createNullKeys));
       if (row is Model) {
         row._wasRecentlyCreated = true;
+        if (row.$embed != null) row._embedLater();
         row._notify(ModelEvent.created);
         row._notify(ModelEvent.saved);
       }
@@ -2238,6 +2298,7 @@ class Model<T> extends QueryBuilder<T> {
             : DateTime.tryParse('${given ?? ''}');
         if (stamp != null) updatedAt = stamp;
         _setSavedColumns(data);
+        if ($embed != null) _embedLater(data.keys);
       }
       return count;
     }

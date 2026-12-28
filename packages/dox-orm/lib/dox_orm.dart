@@ -17,6 +17,7 @@ export 'src/drivers/postgres_native_driver.dart'
     hide postgresModelRows, postgresModelStream;
 export 'src/drivers/replica_driver.dart';
 export 'src/drivers/statement_cache.dart';
+export 'src/embed.dart' show EmbedConfig, EmbedJob, EmbedRunner, Embedder;
 export 'src/join.dart' show JoinClause;
 export 'src/main.dart';
 export 'src/model.dart';

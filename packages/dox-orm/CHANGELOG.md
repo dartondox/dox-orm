@@ -1,3 +1,16 @@
+## Unreleased
+
+- New: `@Embed()` on a `String` column of a model. When you save the model, the ORM makes the vector of the text in the background. `Post().search('cheap food').limit(10).get()` finds the rows with the nearest meaning. This needs Postgres with pgvector, and `dox_builder` 3.4.0 or later.
+  - Give the embedder in the database config: `DatabaseConfig(embed: EmbedConfig(embedder: MyEmbedder()))`. `Embedder` has one method, `embed()`. It gets a list of texts and gives a list of vectors.
+  - In a migration, `table.embedding('body_vector', 1536)` adds the vector column and its index. The default column name is the name of the text column and `_vector`. To use a different name, write `@Embed(column: 'name')`.
+  - The save does not wait for the vector. If the embedder fails, the ORM writes the error to the log, and the save stays. In a transaction, the work starts after the commit.
+  - When the text changes, the same query removes the old vector. A result for an old text is not saved. `search()` does not find the row until it has its new vector.
+  - `search()` operates with `where()`, `limit()`, `count()` and `paginate()`. On MySQL, MariaDB and SQLite, it throws an `UnsupportedError`. A save on these databases operates as before.
+  - `await Post().embedMissing()` makes the vectors of all rows that have a text but no vector. Use it for old rows, after an error, and after a write on many rows, for example `insertMany()` or `upsert()`.
+  - To use a queue, set `EmbedConfig(runner: ...)`. The runner gets an `EmbedJob`. Its `toJson()` gives the data for the queue, and the worker calls `run()`.
+  - `EmbedConfig` has limits: `maxTextLength` (8000 characters, a longer text is cut), `batchSize` (32 texts) and `timeout` (30 seconds).
+  - `await EmbedJob.idle()` waits for the background work, for example in a test. `SqlQueryBuilder.close()` also waits for it, for a maximum of 10 seconds.
+
 ## 3.3.0
 
 - Faster: the JSON of columns, casts, query parameters and page cursors uses `dox_convert`. The JSON text does not change.

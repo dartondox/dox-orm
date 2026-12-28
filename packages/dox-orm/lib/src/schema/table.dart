@@ -232,6 +232,22 @@ class Table {
     );
   }
 
+  /// the vector column of an `@Embed()` field: a nullable [vector] with a
+  /// [vectorIndex] for `search()`. It works on a table that has rows. With
+  /// more than 2000 [dimensions] it has no index, because pgvector can not
+  /// make one: `search()` then reads every row.
+  ///
+  /// ```
+  /// await schema.ensureVectorExtension();
+  /// await schema.table('posts', (Table table) {
+  ///   table.embedding('body_vector', 1536);
+  /// });
+  /// ```
+  ColumnDefinition embedding(String name, int dimensions) {
+    if (dimensions <= 2000) vectorIndex(name);
+    return vector(name, dimensions).nullable();
+  }
+
   /// a column that only takes one of [values].
   /// ENUM on mysql, a CHECK constraint on postgres and sqlite.
   ColumnDefinition enumeration(String name, List<String> values) {

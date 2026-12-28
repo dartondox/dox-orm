@@ -31,12 +31,16 @@ class DatabaseConfig {
   /// [OrmStrict].
   OrmStrict strict;
 
+  /// the embedder of the `@Embed()` fields, null when there are none
+  EmbedConfig? embed;
+
   DatabaseConfig({
     required this.connection,
     required this.connections,
     String? url,
     this.flags = const OrmFlags(),
     this.strict = const OrmStrict.off(),
+    this.embed,
   }) : url = url ?? Platform.environment['DATABASE_URL'];
 
   ConnectionConfig? _fromUrl;

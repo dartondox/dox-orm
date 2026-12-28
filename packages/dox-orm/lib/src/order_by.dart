@@ -1,4 +1,5 @@
 import 'drivers/db_driver.dart';
+import 'embed.dart';
 import 'query_builder.dart';
 import 'shared_mixin.dart';
 import 'types/vector_distance.dart';
@@ -155,6 +156,30 @@ mixin OrderBy<T> implements SharedMixin<T> {
       distance,
     );
     (_orderValues ??= <String, dynamic>{})[key] = value;
+    return orderByRaw(sql);
+  }
+
+  /// For the generated `search()` of a model with an `@Embed()` field: the
+  /// rows whose vector [column] is nearest to the meaning of [text] first. A
+  /// row with no vector yet is left out. The text gets its vector when the
+  /// query runs.
+  QueryBuilder<T> $search(String column, String text) {
+    String name = queryBuilder.hasUnion
+        ? column
+        : '${tableAlias ?? tableName}.$column';
+    var (String sql, String key, _) = helper.vectorDistance(
+      name,
+      const <double>[],
+      VectorDistance.cosine,
+    );
+    SearchText value = SearchText(text);
+
+    /// one bracket around the conditions so far, so an OR in them can not
+    /// skip this one
+    queryBuilder.groupWheres(0);
+    queryBuilder.whereNotNull(name);
+    (_orderValues ??= <String, dynamic>{})[key] = value;
+    $state.hasSearch = true;
     return orderByRaw(sql);
   }
 

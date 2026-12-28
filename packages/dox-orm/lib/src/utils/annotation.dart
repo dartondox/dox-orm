@@ -11,6 +11,37 @@ class Column {
   const Column({this.name, this.beforeSave, this.beforeGet, this.cast});
 }
 
+/// Makes a vector of a text field, so `search()` finds rows by meaning.
+/// Postgres with pgvector only. The field needs a [Column] too, and a model
+/// can have one [Embed].
+///
+/// ```
+/// @Column()
+/// @Embed()
+/// String? body;
+///
+/// List<Post> posts = await Post().search('cheap food').limit(10).get();
+/// ```
+///
+/// `save()`, `create()` and `update()` on a model write the row first. Then
+/// the vector is made in the background, by `DatabaseConfig(embed: ...)`. An
+/// error there is logged, and the save stays. Until the vector is there, the
+/// row is not in a `search()`. When the text changes, the old vector is
+/// removed in the same query.
+///
+/// Queries on many rows (`Post().where(...).update()`, `upsert()`,
+/// `insertMany()`) do not start this work. Call `await Post().embedMissing()`
+/// after them, and one time for the rows that are older than the [Embed].
+///
+/// The migration makes the column: `table.embedding('body_vector', 1536)`.
+class Embed {
+  /// the vector column, the default is the text column and `_vector`, like
+  /// `body_vector`
+  final String? column;
+
+  const Embed({this.column});
+}
+
 /// Marks a static method of a model as a query scope.
 /// The method takes the query first, and can take more arguments.
 /// The generator adds it as a method on the query of the model.
