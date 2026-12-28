@@ -1,5 +1,6 @@
 import 'package:dox_orm/dox_orm.dart';
 
+import 'embed.dart';
 import 'shared_mixin.dart';
 
 /// run [query] of [qb] with [given], or with the values of [qb], and
@@ -10,6 +11,8 @@ Future<int> runAffectingQuery(
   Map<String, dynamic>? given,
 ]) {
   Map<String, dynamic> values = given ?? qb.helper.valuesOf(query);
+  Future<Map<String, dynamic>>? ready = SearchText.resolve(qb, values);
+  if (ready != null) return _runLater(qb, query, ready);
   String? connection = qb.connection;
   if (qb.shouldDebug) qb.logger.log(query, values, connection);
   SqlQueryBuilder sql = SqlQueryBuilder();
@@ -25,6 +28,13 @@ Future<int> runAffectingQuery(
     connection,
   );
 }
+
+/// [runAffectingQuery] when the text of a `search()` has its vector
+Future<int> _runLater(
+  QueryBuilder<dynamic> qb,
+  String query,
+  Future<Map<String, dynamic>> values,
+) async => runAffectingQuery(qb, query, await values);
 
 mixin Update<T> implements SharedMixin<T> {
   /// update the rows of this query and return how many rows changed.
@@ -120,6 +130,21 @@ mixin Update<T> implements SharedMixin<T> {
         value,
       );
     });
+
+    String? resetVector = resetVectorSql(
+      queryBuilder,
+      data.keys,
+      newText: (String column) {
+        /// a second param: Postgres gives a param one type, and the compare
+        /// of a varchar column is done as text
+        String key = helper.parseColumnKey(column);
+        setValues[key.substring(1)] = queryBuilder.dbDriver.columnValue(
+          data[column],
+        );
+        return key;
+      },
+    );
+    if (resetVector != null) columnToUpdate.add(resetVector);
 
     /// `UPDATE t SET` with nothing to set is not valid sql
     if (columnToUpdate.isEmpty) return 0;

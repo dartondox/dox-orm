@@ -1,5 +1,6 @@
 import 'package:dox_orm/dox_orm.dart';
 
+import 'embed.dart';
 import 'shared_mixin.dart';
 import 'union.dart';
 import 'update.dart';
@@ -231,9 +232,15 @@ mixin Insert<T> implements SharedMixin<T> {
       q += " ON DUPLICATE KEY UPDATE ${sets.join(',')}";
     } else {
       String target = uniqueBy.map(helper.wrapWrite).join(',');
+      String? resetVector = resetVectorSql(
+        queryBuilder,
+        update,
+        table: '${helper.wrap(tableName)}.',
+        newText: (String column) => 'excluded.${helper.wrapWrite(column)}',
+      );
       q += update.isEmpty
           ? " ON CONFLICT ($target) DO NOTHING"
-          : " ON CONFLICT ($target) DO UPDATE SET ${<String>[for (String column in update) '${helper.wrapWrite(column)} = excluded.${helper.wrapWrite(column)}'].join(',')}";
+          : " ON CONFLICT ($target) DO UPDATE SET ${<String>[for (String column in update) '${helper.wrapWrite(column)} = excluded.${helper.wrapWrite(column)}', ?resetVector].join(',')}";
     }
     int count = await runAffectingQuery(queryBuilder, q);
     resetSubstitutionValues();

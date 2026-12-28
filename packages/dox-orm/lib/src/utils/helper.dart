@@ -5,6 +5,7 @@ import 'package:dox_orm/dox_orm.dart';
 
 import '../drivers/db_driver.dart' show SqlParam, findSqlParams;
 import '../drivers/model_rows.dart';
+import '../embed.dart' show SearchText;
 import '../get.dart' show selectSql;
 import '../limit.dart';
 import '../order_by.dart' show dropOrderValues;
@@ -66,6 +67,9 @@ class QueryBuilderHelper<T> {
   String subQuery(QueryBuilder<dynamic> sub) {
     String sql = selectSql(sub);
     Map<String, dynamic> values = sub.substitutionValues;
+    if (sub.$stateOrNull?.hasSearch == true) {
+      queryBuilder.$state.hasSearch = true;
+    }
     String prefix = '${keyPrefix}dox_sub${_subCount++}_';
     return renameParams(sql, values, (String name) {
       queryBuilder.addSubstitutionValues('$prefix$name', values[name]);
@@ -271,6 +275,11 @@ class QueryBuilderHelper<T> {
     bool driverRows,
   ) {
     Map<String, dynamic> values = given ?? valuesOf(query);
+    Future<Map<String, dynamic>>? ready = SearchText.resolve(
+      queryBuilder,
+      values,
+    );
+    if (ready != null) return _runLater(query, ready, driverRows);
     String? connection = queryBuilder.connection;
     if (queryBuilder.shouldDebug) {
       queryBuilder.logger.log(query, values, connection);
@@ -292,6 +301,13 @@ class QueryBuilderHelper<T> {
       connection,
     );
   }
+
+  /// [_run] when the text of a `search()` has its vector
+  Future<List<Map<String, dynamic>>> _runLater(
+    String query,
+    Future<Map<String, dynamic>> values,
+    bool driverRows,
+  ) async => _run(query, await values, driverRows);
 
   Future<List<Map<String, dynamic>>> _send(
     String query,
@@ -442,6 +458,15 @@ class QueryBuilderHelper<T> {
   String tableNameOf(Type type) => tableNameOfType(type);
 
   String toSnakeCase(String input) => snakeCase(input);
+}
+
+/// the column name that the database sees for [key]. The SQL builder
+/// trims the name, a table prefix points to the same column, and
+/// SQLite and MySQL match names without case. So `' IS_ADMIN'` and
+/// `'users.is_admin'` set `is_admin`.
+String plainColumnName(String key) {
+  String name = key.trim();
+  return name.substring(name.lastIndexOf('.') + 1).toLowerCase();
 }
 
 /// snake case name of the model type, eg. `BlogInfo` is `blog_info`. A

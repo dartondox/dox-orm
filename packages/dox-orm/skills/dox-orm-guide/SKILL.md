@@ -240,8 +240,31 @@ List<Doc> docs = await Doc()
 - An HNSW index is approximate. With a large `limit()` or `offset()`, or with `where` conditions, it can return fewer rows than the rows that match. If this occurs, increase `hnsw.max_scan_tuples` (the default is 20000) and `hnsw.scan_mem_multiplier` (the default is 1) in Postgres. With pgvector 0.8, also set `hnsw.iterative_scan` to `strict_order`.
 - For the same reason, a high page of `paginate()` can be empty. `chunk()` and `lazy()` throw a `StateError` with a vector order. Do not use them with `orderBy('distance')`.
 - With `distinct()`, use `selectVectorDistance()` and `orderBy('distance')`.
-- The ORM does not make embeddings. Get them from your embedding API.
+- To let the ORM make the vectors, use `@Embed()` (see the next section).
 - `QueryBuilder.table()` gives the raw bytes of the column. Read them with `const VectorCast().get(row['embedding'])`.
+
+### Search by meaning (`@Embed()`)
+
+`@Embed()` makes the vector of a text column in the background, after each save:
+
+```dart
+@Column()
+@Embed() // the vector column is body_vector
+String? body;
+```
+
+```dart
+DatabaseConfig(
+  // ...
+  embed: EmbedConfig(embedder: MyEmbedder()), // implements Embedder: texts in, vectors out
+);
+
+List<Post> posts = await Post().search('cheap food').where('live', true).limit(10).get();
+```
+
+- The migration adds the column: `table.embedding('body_vector', 1536)`.
+- For old rows, and after a write on many rows, call `await Post().embedMissing()`.
+- In a test, call `await EmbedJob.idle()` before you search.
 
 ## Relations
 

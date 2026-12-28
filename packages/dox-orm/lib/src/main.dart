@@ -79,6 +79,10 @@ class SqlQueryBuilder {
   /// `initialize` and `initializeWithDatabaseConfig` set it.
   OrmStrict strict = const OrmStrict.off();
 
+  /// the embedder of the `@Embed()` fields of this isolate. `initialize`
+  /// and `initializeWithDatabaseConfig` set it.
+  EmbedConfig? embed;
+
   final List<QueryListener> _listeners = <QueryListener>[];
 
   /// run [listener] after each query of every connection.
@@ -236,6 +240,7 @@ class SqlQueryBuilder {
     sql.databaseConfig = config;
     sql.flags = config.flags;
     sql.strict = config.strict;
+    sql.embed = config.embed;
     ConnectionConfig connConfig = config.getConnectionConfig();
 
     sql.dbDriver = connConfig.createDriver();
@@ -337,6 +342,7 @@ class SqlQueryBuilder {
   /// ```
   /// [flags] turns on opt-in ORM behaviors, see [OrmFlags].
   /// [strict] turns on the strict mode warnings, see [OrmStrict].
+  /// [embed] has the embedder of the `@Embed()` fields.
   static void initialize({
     required dynamic database,
     bool debug = false,
@@ -344,10 +350,12 @@ class SqlQueryBuilder {
     Driver driver = Driver.postgres,
     OrmFlags flags = const OrmFlags(),
     OrmStrict strict = const OrmStrict.off(),
+    EmbedConfig? embed,
   }) {
     SqlQueryBuilder sql = SqlQueryBuilder();
     sql.flags = flags;
     sql.strict = strict;
+    sql.embed = embed;
 
     sql.dbDriver = getDatabaseDriver(driver, database);
     sql.debug = debug;

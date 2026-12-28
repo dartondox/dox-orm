@@ -1,3 +1,7 @@
+## Unreleased
+
+- New: `table.embedding('body_vector', 1536)` adds the vector column of an `@Embed()` field, with its index. The column can be null, so you can add it to a table that has rows. With more than 2000 dimensions, there is no index, because pgvector cannot make one. This needs `dox_orm` 3.4.0 or later.
+
 ## 3.3.0
 
 - New: `schema.ensureVectorExtension()`, `table.vector()` and `table.vectorIndex()` for pgvector on Postgres (see dox_orm).

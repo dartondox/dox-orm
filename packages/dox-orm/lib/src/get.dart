@@ -6,6 +6,7 @@ import 'package:dox_orm/dox_orm.dart';
 
 import 'count.dart';
 import 'drivers/model_rows.dart';
+import 'embed.dart';
 import 'limit.dart';
 import 'order_by.dart';
 import 'query_state.dart';
@@ -740,7 +741,8 @@ mixin Get<T> implements SharedMixin<T> {
     /// the end: rows would be skipped with no error
     if (hasVectorOrder(qb)) {
       throw StateError(
-        'chunk() and lazy() can not be used with orderByVectorDistance(). '
+        'chunk() and lazy() can not be used with orderByVectorDistance() or '
+        'search(). '
         'Use limit() and get() for the nearest rows, or remove the order '
         'to read all rows.',
       );
@@ -974,6 +976,7 @@ mixin Get<T> implements SharedMixin<T> {
     }
     String sql = _buildQuery();
     Map<String, dynamic> values = helper.valuesOf(sql);
+    values = await SearchText.resolve(qb, values) ?? values;
     if (shouldDebug) logger.log(sql, values, connection);
     Stream<List<Map<String, dynamic>>> chunks = DBDriver.withCancelToken(
       qb.cancelToken,

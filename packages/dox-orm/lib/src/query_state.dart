@@ -71,6 +71,10 @@ class QueryState<T> {
   bool rawOrder = false;
   Map<String, dynamic>? orderValues;
 
+  /// true after search(), here or in a sub query: a value can be a
+  /// `SearchText`, which needs its vector before the query runs
+  bool hasSearch = false;
+
   // group_by.dart
   String groupBy = '';
   List<String>? havings;

@@ -156,6 +156,7 @@ await schema.create('docs', (Table table) {
 - The Postgres server must have pgvector. The `postgres` Docker image does not have it. Use `pgvector/pgvector:pg16`.
 - The number of dimensions must be the same as in your embedding model. An index can have a maximum of 2000 dimensions.
 - For a different distance, use `table.vectorIndex('embedding', distance: VectorDistance.l2)`. Each query must use the same distance.
+- For an `@Embed()` field, use `table.embedding('body_vector', 1536)`. It adds a nullable column and its index.
 - A second vector index on the same column must have its own `name`.
 - MySQL, MariaDB and SQLite throw an `UnsupportedError`.
 
