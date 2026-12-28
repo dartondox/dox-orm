@@ -1,10 +1,7 @@
-## 3.3.0-alpha.2
+## 3.3.0
 
 - Faster: the store uses the JSON code of `dox_convert`. The stored text does not change. A store with `'encrypt': true` uses `dart:convert`, as before.
 - This package now depends on `dox_convert`.
-
-## 3.3.0-alpha.1
-
 - README: a second connection with the same database settings uses a different database connection. Before, the text said that it has its own pool.
 
 ## 3.2.7

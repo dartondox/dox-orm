@@ -1,24 +1,19 @@
-## 3.3.0-alpha.2
+## 3.3.0
 
-- Fix: the Postgres driver reads the environment variables `SSL_CERT_FILE` and `SSL_CERT_DIR` again, as the versions before 3.3 did. This needs `dox_postgres_native` 3.3.0-alpha.2, thus `dox_orm` now needs that version.
 - Faster: the JSON of columns, casts, query parameters and page cursors uses `dox_convert`. The JSON text does not change.
 - This package now depends on `dox_convert`.
-- Changed: on MariaDB 10.5.2 or newer, a plain TEXT column always gives a `String`, as on MySQL. This needs `dox_mysql_native` 3.3.0-alpha.2, thus `dox_orm` now needs that version. Before, a text like `[]` or `{"a":1}` gave a `List` or a `Map`, and a model with a `String` field failed.
+- Changed: on MariaDB 10.5.2 or newer, a plain TEXT column always gives a `String`, as on MySQL. Before, a text like `[]` or `{"a":1}` gave a `List` or a `Map`, and a model with a `String` field failed.
   - `JSON` columns are decoded as before, but only if the column has a `json_valid` check. A `JSON` column that a MariaDB before 10.4.3 made has no such check, also after an upgrade of the server. If `SHOW CREATE TABLE t` shows no `json_valid` check for the column, use `ALTER TABLE t MODIFY c JSON`. Write the `NULL`, `DEFAULT` and `COMMENT` parts of the column again in that statement.
   - A JSON path in a `select()`, for example `select('meta->a')`, always gives text now. Before, an object or array at that path gave a `Map` or a `List`.
   - If a model has a `Map` or `List` field on a TEXT column, use `@Column(cast: JsonCast())` or change the column to the type `JSON`. The changelog of `dox_mysql_native` shows all the changes.
-
-## 3.3.0-alpha.1
-
 - The Postgres and MySQL drivers (`dox_postgres_native`, `dox_mysql_native`) are Dart code now. They have no native library of their own and no build hook, and you do not need Rust. The driver classes and the config do not change.
   - TLS uses the TLS library of `dox_io`. The build hook of `dox_io` gets that library. A MySQL login with `caching_sha2_password` without TLS can also need it.
   - Changed: Postgres `sslMode: verify-ca` without `sslRootCert` now also checks the host name, as `verify-full` does. With `sslRootCert`, it checks only the chain, as before.
-  - Changed: the Postgres driver does not read the environment variable `SSL_CERT_FILE`. Use `sslRootCert`.
   - Changed: the Postgres `requestTimeout` now also includes the time that a connection uses to start (the connect, TLS and the login).
   - The changelogs of [dox_postgres_native](https://pub.dev/packages/dox_postgres_native/changelog) and [dox_mysql_native](https://pub.dev/packages/dox_mysql_native/changelog) show all the changes.
 - Changed: the `UnsupportedError` of `createDriver()` and `SqlQueryBuilder.initializeWithDatabaseConfig()` for Postgres and MySQL has a new text. It shows on an operating system where the drivers can not run. The drivers work on Linux, macOS and Windows.
 - Changed: `dox orm:install` (`dox add orm`) does not add a `hooks:` block with `skip: true` lines to `pubspec.yaml`. These lines have no effect with the Dart drivers. You can remove them from an app that has them.
-- Fix: a `double`, `num` or `String` field of a model reads a decimal column on each database. This needs a dox_builder that has the same fix. After you upgrade the two packages, run build_runner again. `save()` does not write a rounded number over the exact digits of a decimal that did not change. A model that you do not generate again works as before.
+- Fix: a `double`, `num` or `String` field of a model reads a decimal column on each database. This needs `dox_builder` 3.3.0 or later. After you upgrade the two packages, run build_runner again. `save()` does not write a rounded number over the exact digits of a decimal that did not change. A model that you do not generate again works as before.
 - New: vector search on Postgres with [pgvector](https://github.com/pgvector/pgvector). It finds the rows that are most similar to an embedding. MySQL, MariaDB and SQLite throw an `UnsupportedError`.
   - `schema.ensureVectorExtension()` turns on pgvector in the database.
   - `table.vector('embedding', 1536)` adds a vector column. `table.vectorIndex('embedding')` adds an HNSW index.
