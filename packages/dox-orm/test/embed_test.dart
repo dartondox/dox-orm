@@ -6,6 +6,7 @@ import 'package:test/test.dart';
 
 import 'connection.dart';
 import 'models/article/article.model.dart';
+import 'replica_test.dart' show CountingDriver;
 
 /// one item for each of three topics, so the nearest text is known
 class FakeEmbedder implements Embedder {
@@ -516,6 +517,41 @@ void main() async {
         expect(short.calls, 3);
       });
 
+      test(
+        'it stops after 96 bad rows, also in the middle of a batch',
+        () async {
+          await insert(200);
+          sql.embed = EmbedConfig(embedder: _ShortEmbedder(), batchSize: 64);
+          await logOf(
+            () => expectLater(
+              Article().embedMissing(),
+              fails(done: 0, failed: 96, stopped: true),
+            ),
+          );
+        },
+      );
+
+      test('the exception has the first of two errors', () async {
+        await insert(10);
+        embedder
+          ..refused = <String>{'food 2'}
+          ..tooShort = 'food 5';
+        await logOf(
+          () => expectLater(
+            Article().embedMissing(),
+            throwsA(
+              isA<EmbedException>()
+                  .having((EmbedException e) => e.failed, 'failed', 2)
+                  .having(
+                    (EmbedException e) => e.error,
+                    'error',
+                    isA<StateError>(),
+                  ),
+            ),
+          ),
+        );
+      });
+
       test('bad rows at the start do not block the rows after them', () async {
         await insert(20);
         sql.embed = EmbedConfig(embedder: embedder, batchSize: 1);
@@ -654,6 +690,45 @@ void main() async {
         expect((await logOf(saveTen)).length, 1);
         gate.complete();
       });
+    });
+
+    test('the loop does not keep the transaction of the save that '
+        'started it', () async {
+      databaseConfig.connections['b'] = databaseConfig.connections['postgres']!;
+      addTearDown(() => databaseConfig.connections.remove('b'));
+      Completer<void> gate = embedder.gate = Completer<void>();
+      Article first = Article()
+        ..withConnection('b')
+        ..body = 'food';
+
+      /// the transaction is on the default connection, so the work of the
+      /// row on `b` starts inside it
+      await QueryBuilder.transaction(() async {
+        await first.save();
+        while (embedder.calls.isEmpty) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+      });
+      Article second = await _article('second', 'car');
+      gate.complete();
+      await EmbedJob.idle();
+      expect(await _vectorOf(first), _isVectorOf('food'));
+      expect(await _vectorOf(second), _isVectorOf('car'));
+    });
+
+    test('with read replicas, the work reads the write database', () async {
+      DBDriver real = sql.dbDriver;
+      CountingDriver reader = CountingDriver(real);
+      sql.dbDriver = ReplicaDriver(writer: real, readers: <DBDriver>[reader]);
+      addTearDown(() => sql.dbDriver = real);
+      Article article = await _article('a', 'food');
+      await EmbedJob.idle();
+      await Article().insertMany(<Map<String, dynamic>>[
+        <String, dynamic>{'body': 'car'},
+      ]);
+      expect(await Article().embedMissing(), 1);
+      expect(reader.sqls, isEmpty);
+      expect(await _vectorOf(article), _isVectorOf('food'));
     });
 
     test('a named connection does all the work of its rows', () async {
