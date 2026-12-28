@@ -50,9 +50,12 @@ class EmbedConfig {
   /// are saved while the embedder is busy go together in the next call.
   final EmbedRunner? runner;
 
-  /// A longer text is cut to this many characters before it is sent. Most
-  /// models take about 8000 tokens, and a token is rarely less than one
-  /// character.
+  /// A longer text is cut to this many characters before it is sent.
+  ///
+  /// Set it for your provider and your language. A provider has a limit in
+  /// tokens, and the ORM does not count tokens. In English a token is some
+  /// characters. In other scripts, like Burmese or Thai, one character can
+  /// be some tokens, so the default can be too long there.
   final int maxTextLength;
 
   /// The most texts in one [Embedder.embed] call.
@@ -85,6 +88,17 @@ class EmbedConfig {
       );
     }
     return vectors;
+  }
+
+  /// true when the embedder can make the vector of a short plain text. It
+  /// tells a bad text from a provider that is down.
+  Future<bool> _works() async {
+    try {
+      await _embed(const <String>['hello']);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// [text] with at most [maxTextLength] characters, and no half of a
@@ -148,23 +162,35 @@ class EmbedJob {
     'keys': keys,
   };
 
-  /// Makes and saves the vectors, and returns how many rows got one. It
-  /// throws when the embedder or the database fails, so a queue can try
-  /// again. It is safe to run it two times: a row that has a vector is
-  /// skipped.
+  /// Makes and saves the vectors, and returns how many rows got one. It is
+  /// safe to run it two times: a row that has a vector is skipped.
+  ///
+  /// When a batch fails, its rows run one by one, so one text that the
+  /// embedder refuses does not stop the others. Each failed row is logged.
+  /// Then it throws an [EmbedException] at the end, so a queue can try again.
+  /// It stops early when the embedder fails for every text.
   Future<int> run() async {
-    EmbedConfig config = EmbedConfig._current;
-    int done = 0;
-    for (int i = 0; i < keys.length; i += config.batchSize) {
-      done += await _runBatch(
-        config,
-        keys.skip(i).take(config.batchSize).toList(),
-      );
-    }
-    return done;
+    EmbedRun run = EmbedRun();
+    await _runWith(run);
+    return run.finish();
   }
 
-  Future<int> _runBatch(EmbedConfig config, List<Object> batch) async {
+  Future<void> _runWith(EmbedRun run) async {
+    EmbedConfig config = EmbedConfig._current;
+    for (int i = 0; i < keys.length && !run.stopped; i += config.batchSize) {
+      await _runBatch(
+        config,
+        keys.skip(i).take(config.batchSize).toList(),
+        run,
+      );
+    }
+  }
+
+  Future<void> _runBatch(
+    EmbedConfig config,
+    List<Object> batch,
+    EmbedRun run,
+  ) async {
     /// the write database: a read replica may not have the text yet
     List<Map<String, dynamic>> rows = await _query()
         .onWriteConnection()
@@ -176,21 +202,83 @@ class EmbedJob {
 
     /// a provider refuses an empty text, and it has no meaning to search
     rows.removeWhere(_isBlank);
-    if (rows.isEmpty) return 0;
-    List<List<double>> vectors = await config._embed(<String>[
-      for (Map<String, dynamic> row in rows) row[textColumn] as String,
-    ]);
-    int done = 0;
-    for (int i = 0; i < rows.length; i++) {
-      /// the text can change while the embedder works. Then no row matches,
-      /// and the job of the newer save writes the vector.
-      done += await _query()
-          .where(primaryKey, rows[i][primaryKey])
-          .where(textColumn, rows[i][textColumn])
-          .whereNull(vectorColumn)
-          .update(<String, dynamic>{vectorColumn: vectors[i]});
+    if (rows.isEmpty) return;
+    int failedBefore = run.failed;
+    List<List<double>>? vectors;
+    if (rows.length > 1) {
+      try {
+        vectors = await config._embed(<String>[
+          for (Map<String, dynamic> row in rows) row[textColumn] as String,
+        ]);
+      } catch (_) {
+        // one text can be the cause: the rows run one by one below
+      }
     }
-    return done;
+    for (int i = 0; i < rows.length; i++) {
+      List<double> vector;
+      try {
+        vector =
+            vectors?[i] ??
+            (await config._embed(<String>[rows[i][textColumn] as String]))
+                .single;
+      } catch (e, s) {
+        _failed(run, rows[i], e, s);
+
+        /// is it this text, or is the provider down? With one row there is
+        /// nothing more to try, so no need to know.
+        if (keys.length > 1 && !await config._works()) {
+          run.stopped = true;
+          Logger.danger(
+            '@Embed(): the embedder fails for every text, so the work on '
+            '$_name stopped. Run embedMissing() later.',
+          );
+          return;
+        }
+        continue;
+      }
+      try {
+        run.done += await _write(rows[i], vector);
+      } catch (e, s) {
+        _failed(run, rows[i], e, s);
+      }
+    }
+
+    /// vectors that the database refuses (like a wrong size) for all rows:
+    /// do not pay for the vectors of the whole table
+    bool allFailed = run.failed - failedBefore == rows.length;
+    run.failedBatches = allFailed ? run.failedBatches + 1 : 0;
+    if (run.failedBatches >= EmbedRun.maxFailedBatches) run.stopped = true;
+  }
+
+  /// writes [vector], and gives 0 when the text changed while the embedder
+  /// worked. Then the job of the newer save writes the vector.
+  Future<int> _write(Map<String, dynamic> row, List<double> vector) {
+    Future<int> write() => _query()
+        .where(primaryKey, row[primaryKey])
+        .where(textColumn, row[textColumn])
+        .whereNull(vectorColumn)
+        .update(<String, dynamic>{vectorColumn: vector});
+
+    /// in a transaction of the app, a savepoint: a vector that Postgres
+    /// refuses must not break the transaction
+    return DBDriver.inTransaction
+        ? QueryBuilder.transaction(write, connection: connection)
+        : write();
+  }
+
+  void _failed(
+    EmbedRun run,
+    Map<String, dynamic> row,
+    Object error,
+    StackTrace stack,
+  ) {
+    run.failed++;
+    Logger.danger(
+      '@Embed() failed for $table.$textColumn '
+      '($primaryKey ${row[primaryKey]}): $error',
+    );
+    run.error ??= error;
+    run.stack ??= stack;
   }
 
   bool _isBlank(Map<String, dynamic> row) =>
@@ -209,6 +297,100 @@ class EmbedJob {
   }
 }
 
+/// Some rows got no vector. The ORM logged each of them, and wrote the
+/// vectors of the other rows.
+class EmbedException implements Exception {
+  /// how many rows got a vector
+  final int done;
+
+  /// how many rows failed
+  final int failed;
+
+  /// true when the work stopped before all rows were tried, because the
+  /// embedder or the database refused everything
+  final bool stopped;
+
+  /// the error of the first row that failed
+  final Object error;
+
+  const EmbedException({
+    required this.done,
+    required this.failed,
+    required this.stopped,
+    required this.error,
+  });
+
+  @override
+  String toString() =>
+      'EmbedException: $failed rows failed and $done rows got a vector'
+      '${stopped ? ', then the work stopped early' : ''}. '
+      'The first error: $error';
+}
+
+/// What one `run()` or `embedMissing()` did so far. It is not exported.
+class EmbedRun {
+  /// stop after this many batches in a row where every row failed
+  static const int maxFailedBatches = 3;
+
+  int done = 0;
+  int failed = 0;
+  int failedBatches = 0;
+  bool stopped = false;
+  Object? error;
+  StackTrace? stack;
+
+  /// [done], or an [EmbedException] when a row failed
+  int finish() {
+    Object? first = error;
+    if (first == null) return done;
+    Error.throwWithStackTrace(
+      EmbedException(
+        done: done,
+        failed: failed,
+        stopped: stopped,
+        error: first,
+      ),
+      stack!,
+    );
+  }
+}
+
+/// `embedMissing()`: each row of the table of [target] that has a text and no
+/// vector. The keys of [target] are not used.
+Future<int> embedMissingRows(EmbedJob target) async {
+  EmbedRun run = EmbedRun();
+  Object? last;
+  while (!run.stopped) {
+    QueryBuilder<Map<String, dynamic>> query = target
+        ._query()
+        .onWriteConnection()
+        .select(<String>[target.primaryKey])
+        .whereNotNull(target.textColumn)
+        .whereNull(target.vectorColumn)
+        .orderBy(target.primaryKey)
+        .limit(500);
+
+    /// after the last key, not from the start: a row that failed and a row
+    /// with an empty text still match
+    if (last != null) query.where(target.primaryKey, '>', last);
+    List<Object> keys = <Object>[
+      for (Map<String, dynamic> row in await query.get())
+        row[target.primaryKey] as Object,
+    ];
+    if (keys.isEmpty) break;
+    last = keys.last;
+    await EmbedJob(
+      connection: target.connection,
+      table: target.table,
+      primaryKey: target.primaryKey,
+      textColumn: target.textColumn,
+      vectorColumn: target.vectorColumn,
+      keys: keys,
+    )._runWith(run);
+  }
+  return run.finish();
+}
+
 /// The background work of the saves of this isolate. It is not exported.
 class EmbedQueue {
   /// the rows that wait, by a job with no keys
@@ -222,7 +404,13 @@ class EmbedQueue {
 
   /// the most rows that wait in memory, when the embedder is slower than the
   /// saves. More rows keep a null vector, and `embedMissing()` finds them.
-  static const int maxWaiting = 10000;
+  /// Only a test changes it.
+  static int maxWaiting = 10000;
+
+  /// true after the log line of a full queue, until the queue is empty. Not
+  /// until it has room: each batch makes some room, so a big import would
+  /// log the line for each batch.
+  static bool _fullLogged = false;
 
   /// starts [job] after a save. It never throws and never waits.
   static void add(EmbedJob job) {
@@ -235,10 +423,14 @@ class EmbedQueue {
       return;
     }
     if (_waitingCount >= maxWaiting) {
-      Logger.danger(
-        '@Embed(): $maxWaiting rows wait already, so ${job._name} gets no '
-        'vector now. Run embedMissing() later.',
-      );
+      if (!_fullLogged) {
+        _fullLogged = true;
+        Logger.danger(
+          '@Embed(): $maxWaiting rows wait already, so ${job._name} and the '
+          'rows after it can get no vector now. Run embedMissing() later: it '
+          'makes the vectors of these rows.',
+        );
+      }
       return;
     }
     Set<Object> keys = _waiting[_targetOf(job)] ??= <Object>{};
@@ -281,6 +473,7 @@ class EmbedQueue {
       );
     }
     _draining = false;
+    _fullLogged = false;
   }
 
   static Future<void> _runJob(EmbedJob job) => job.run();
@@ -290,6 +483,8 @@ class EmbedQueue {
   static Future<void> _runSafe(EmbedJob job, EmbedRunner runner) async {
     try {
       await runner(job);
+    } on EmbedException {
+      // run() logged each row
     } catch (e, s) {
       Logger.danger('@Embed() failed for ${job._name}: $e\n$s');
     }

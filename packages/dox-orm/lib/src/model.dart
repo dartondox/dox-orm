@@ -527,41 +527,24 @@ class Model<T> extends QueryBuilder<T> {
   }
 
   /// For the generated `embedMissing()` of a model with an `@Embed()` field.
+  /// It tries every row one time and logs each row that fails. Then it throws
+  /// an [EmbedException] when a row failed. It stops early when the embedder
+  /// fails for every text.
   Future<int> $embedMissing() async {
     var (:String text, :String vector) = $embed!;
     if (dbDriver.getName() != Driver.postgres) {
       throw UnsupportedError('@Embed() needs Postgres with pgvector');
     }
-    int done = 0;
-    Object? last;
-    while (true) {
-      QueryBuilder<Map<String, dynamic>> query = QueryBuilder.table(tableName)
-          .onWriteConnection()
-          .select(<String>[primaryKey])
-          .whereNotNull(text)
-          .whereNull(vector)
-          .orderBy(primaryKey)
-          .limit(500);
-      query.connection = connection;
-
-      /// by key, not by offset: a row that got its vector does not match any
-      /// more, and an empty text never gets one
-      if (last != null) query.where(primaryKey, '>', last);
-      List<Object> keys = <Object>[
-        for (Map<String, dynamic> row in await query.get())
-          row[primaryKey] as Object,
-      ];
-      if (keys.isEmpty) return done;
-      last = keys.last;
-      done += await EmbedJob(
+    return embedMissingRows(
+      EmbedJob(
         connection: connection,
         table: tableName,
         primaryKey: primaryKey,
         textColumn: text,
         vectorColumn: vector,
-        keys: keys,
-      ).run();
-    }
+        keys: const <Object>[],
+      ),
+    );
   }
 
   /// true when [column] had a stored value that its cast did not know
