@@ -7,7 +7,7 @@
   - When the text changes, the same query removes the old vector. A result for an old text is not saved. `search()` does not find the row until it has its new vector.
   - `search()` operates with `where()`, `limit()`, `count()` and `paginate()`. On MySQL, MariaDB and SQLite, it throws an `UnsupportedError`. A save on these databases operates as before.
   - `await Post().embedMissing()` makes the vectors of all rows that have a text but no vector. Use it for old rows, after an error, and after a write on many rows, for example `insertMany()` or `upsert()`.
-  - If the embedder refuses one text, only that row gets no vector. The ORM writes each failed row to the log. At the end, `embedMissing()` and `EmbedJob.run()` throw an `EmbedException`, which has the number of failed rows. If the embedder fails for all texts, the work stops early.
+  - If the embedder refuses one text, only that row gets no vector. The ORM writes each failed row to the log. At the end, `embedMissing()` and `EmbedJob.run()` throw an `EmbedException`, which has the number of failed rows. The work stops early if the embedder fails for all texts, or if 96 rows in sequence fail. To find if the provider is down, the ORM can send it the text `hello` after an error.
   - To use a queue, set `EmbedConfig(runner: ...)`. The runner gets an `EmbedJob`. Its `toJson()` gives the data for the queue, and the worker calls `run()`.
   - `EmbedConfig` has limits: `maxTextLength` (8000 characters, a longer text is cut), `batchSize` (32 texts) and `timeout` (30 seconds).
   - Set `maxTextLength` for your provider and your language. In some scripts, for example Burmese or Thai, one character can be more than one token.

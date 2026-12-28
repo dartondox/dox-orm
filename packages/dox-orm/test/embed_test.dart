@@ -14,8 +14,8 @@ class FakeEmbedder implements Embedder {
   /// the next call fails with it
   Object? error;
 
-  /// a call with this text fails
-  String? refused;
+  /// a call with one of these texts fails
+  Set<String> refused = <String>{};
 
   /// the text with this gets a vector that is not a number
   String? notANumber;
@@ -35,7 +35,7 @@ class FakeEmbedder implements Embedder {
     await gate?.future;
     Object? fail = error;
     if (fail != null) throw fail;
-    if (texts.contains(refused)) throw StateError('refused');
+    if (texts.any(refused.contains)) throw StateError('refused');
     List<List<double>> vectors = <List<double>>[
       for (String text in texts)
         text == notANumber
@@ -433,7 +433,7 @@ void main() async {
 
       test('embedMissing(): a refused text leaves only its row', () async {
         await insert(100);
-        embedder.refused = 'food 4';
+        embedder.refused = <String>{'food 4'};
         List<String> log = await logOf(
           () =>
               expectLater(Article().embedMissing(), fails(done: 99, failed: 1)),
@@ -441,12 +441,12 @@ void main() async {
         expect(await missing(), <String>['4']);
         expect(log.single, contains('(id 5): Bad state: refused'));
 
-        embedder.refused = null;
+        embedder.refused = <String>{};
         expect(await Article().embedMissing(), 1);
       });
 
       test('a refused text in saved rows leaves only its row', () async {
-        embedder.refused = 'food 4';
+        embedder.refused = <String>{'food 4'};
         await QueryBuilder.transaction(() async {
           for (int i = 0; i < 20; i++) {
             await _article('$i', 'food $i');
@@ -505,7 +505,47 @@ void main() async {
 
       test('vectors of a wrong size for every row stop early', () async {
         await insert(200);
-        sql.embed = EmbedConfig(embedder: _ShortEmbedder());
+        _ShortEmbedder short = _ShortEmbedder();
+        sql.embed = EmbedConfig(embedder: short);
+        await logOf(
+          () => expectLater(
+            Article().embedMissing(),
+            fails(done: 0, failed: 96, stopped: true),
+          ),
+        );
+        expect(short.calls, 3);
+      });
+
+      test('bad rows at the start do not block the rows after them', () async {
+        await insert(20);
+        sql.embed = EmbedConfig(embedder: embedder, batchSize: 1);
+        embedder.refused = <String>{'food 0', 'food 1', 'food 2'};
+        await logOf(
+          () =>
+              expectLater(Article().embedMissing(), fails(done: 17, failed: 3)),
+        );
+        expect(await missing(), <String>['0', '1', '2']);
+      });
+
+      test('it stops after 96 bad rows, a good row starts the count '
+          'again', () async {
+        await insert(200);
+
+        /// 95 bad rows, a good one, 95 bad rows, then good ones
+        embedder.refused = <String>{
+          for (int i = 0; i < 191; i++)
+            if (i != 95) 'food $i',
+        };
+        await logOf(
+          () => expectLater(
+            Article().embedMissing(),
+            fails(done: 10, failed: 190),
+          ),
+        );
+
+        await QueryBuilder.table('embed_articles')
+            .update(<String, dynamic>{'body_vector': null});
+        embedder.refused.add('food 95');
         await logOf(
           () => expectLater(
             Article().embedMissing(),
@@ -514,9 +554,41 @@ void main() async {
         );
       });
 
+      test('no check of the provider after a row that worked', () async {
+        await insert(10);
+        embedder.refused = <String>{'food 2', 'food 5', 'food 6'};
+        await logOf(
+          () =>
+              expectLater(Article().embedMissing(), fails(done: 7, failed: 3)),
+        );
+
+        /// the batch, 10 rows, and one check: row 6 fails just after row 5
+        expect(embedder.calls.length, 12);
+        expect(
+          embedder.calls.where((List<String> t) => t.first == 'hello').length,
+          1,
+        );
+      });
+
+      test('a vector that another job wrote stays', () async {
+        await insert(1);
+        Completer<void> gate = embedder.gate = Completer<void>();
+        Future<int> done = Article().embedMissing();
+        while (embedder.calls.isEmpty) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        await QueryBuilder.table('embed_articles').update(<String, dynamic>{
+          'body_vector': <double>[7, 8, 9],
+        });
+        gate.complete();
+        expect(await done, 0);
+        Article article = (await Article().getFirst())!;
+        expect(await _vectorOf(article), <double>[7, 8, 9]);
+      });
+
       test('embedMissing() reads more than one page of 500 rows', () async {
         await insert(620);
-        embedder.refused = 'food 3';
+        embedder.refused = <String>{'food 3'};
         await logOf(
           () => expectLater(
             Article().embedMissing(),
@@ -547,6 +619,41 @@ void main() async {
           expect(await Article().embedMissing(), 14);
         },
       );
+
+      test('a full queue logs again only after it was empty', () async {
+        int max = EmbedQueue.maxWaiting;
+        EmbedQueue.maxWaiting = 5;
+        addTearDown(() => EmbedQueue.maxWaiting = max);
+        sql.embed = EmbedConfig(embedder: embedder, batchSize: 2);
+        int title = 0;
+        Future<void> saveTen() async {
+          for (int i = 0; i < 10; i++) {
+            await _article('${title++}', 'food');
+          }
+        }
+
+        Completer<void> gate = embedder.gate = Completer<void>();
+        List<String> log = await logOf(() async {
+          await saveTen();
+          for (int call = 2; call <= 4; call++) {
+            /// one batch ends and the next one starts, so there is room
+            Completer<void> next = embedder.gate = Completer<void>();
+            gate.complete();
+            gate = next;
+            while (embedder.calls.length < call) {
+              await Future<void>.delayed(const Duration(milliseconds: 5));
+            }
+            await saveTen();
+          }
+        });
+        expect(log.length, 1);
+        gate.complete();
+        await EmbedJob.idle();
+
+        gate = embedder.gate = Completer<void>();
+        expect((await logOf(saveTen)).length, 1);
+        gate.complete();
+      });
     });
 
     test('a named connection does all the work of its rows', () async {
@@ -703,10 +810,15 @@ void main() async {
 
 /// vectors that do not fit the column
 class _ShortEmbedder implements Embedder {
+  int calls = 0;
+
   @override
-  Future<List<List<double>>> embed(List<String> texts) async => <List<double>>[
-    for (int i = 0; i < texts.length; i++) <double>[1],
-  ];
+  Future<List<List<double>>> embed(List<String> texts) async {
+    calls++;
+    return <List<double>>[
+      for (int i = 0; i < texts.length; i++) <double>[1],
+    ];
+  }
 }
 
 /// answers that the ORM must not save

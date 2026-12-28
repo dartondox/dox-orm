@@ -203,7 +203,6 @@ class EmbedJob {
     /// a provider refuses an empty text, and it has no meaning to search
     rows.removeWhere(_isBlank);
     if (rows.isEmpty) return;
-    int failedBefore = run.failed;
     List<List<double>>? vectors;
     if (rows.length > 1) {
       try {
@@ -214,19 +213,32 @@ class EmbedJob {
         // one text can be the cause: the rows run one by one below
       }
     }
-    for (int i = 0; i < rows.length; i++) {
+
+    /// true when a row got its vector from its own call, after the last call
+    /// that failed: the provider is up
+    bool up = false;
+    for (int i = 0; i < rows.length && !run.stopped; i++) {
       List<double> vector;
       try {
-        vector =
-            vectors?[i] ??
-            (await config._embed(<String>[rows[i][textColumn] as String]))
-                .single;
+        if (vectors != null) {
+          vector = vectors[i];
+        } else {
+          vector = (await config._embed(<String>[
+            rows[i][textColumn] as String,
+          ])).single;
+          up = true;
+        }
       } catch (e, s) {
         _failed(run, rows[i], e, s);
 
         /// is it this text, or is the provider down? With one row there is
         /// nothing more to try, so no need to know.
-        if (keys.length > 1 && !await config._works()) {
+        bool wasUp = up;
+        up = false;
+        if (keys.length > 1 &&
+            !wasUp &&
+            !run.stopped &&
+            !await config._works()) {
           run.stopped = true;
           Logger.danger(
             '@Embed(): the embedder fails for every text, so the work on '
@@ -237,17 +249,13 @@ class EmbedJob {
         continue;
       }
       try {
-        run.done += await _write(rows[i], vector);
+        int written = await _write(rows[i], vector);
+        run.done += written;
+        if (written > 0) run.failedInRow = 0;
       } catch (e, s) {
         _failed(run, rows[i], e, s);
       }
     }
-
-    /// vectors that the database refuses (like a wrong size) for all rows:
-    /// do not pay for the vectors of the whole table
-    bool allFailed = run.failed - failedBefore == rows.length;
-    run.failedBatches = allFailed ? run.failedBatches + 1 : 0;
-    if (run.failedBatches >= EmbedRun.maxFailedBatches) run.stopped = true;
   }
 
   /// writes [vector], and gives 0 when the text changed while the embedder
@@ -273,6 +281,7 @@ class EmbedJob {
     StackTrace stack,
   ) {
     run.failed++;
+    if (++run.failedInRow >= EmbedRun.maxFailedInRow) run.stopped = true;
     Logger.danger(
       '@Embed() failed for $table.$textColumn '
       '($primaryKey ${row[primaryKey]}): $error',
@@ -329,12 +338,17 @@ class EmbedException implements Exception {
 
 /// What one `run()` or `embedMissing()` did so far. It is not exported.
 class EmbedRun {
-  /// stop after this many batches in a row where every row failed
-  static const int maxFailedBatches = 3;
+  /// stop after this many failed rows with no good row between them, for
+  /// example when each vector has the wrong size: do not pay for the vectors
+  /// of the whole table. It counts rows, not batches, because a batch can
+  /// have only one row.
+  static const int maxFailedInRow = 96;
 
   int done = 0;
   int failed = 0;
-  int failedBatches = 0;
+
+  /// the failed rows since the last row that got its vector
+  int failedInRow = 0;
   bool stopped = false;
   Object? error;
   StackTrace? stack;
